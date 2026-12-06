@@ -55,6 +55,9 @@ export function Header() {
     siteSettings,
     navigationItems,
     publishedPages,
+    darkMode,
+    t,
+    tNav,
   } = useNewspaper();
 
   const [brandModalOpen, setBrandModalOpen] = useState(false);
@@ -157,10 +160,17 @@ export function Header() {
   const headerVariant = siteSettings.headerVariant || 'classic';
   const ctaTarget = siteSettings.headerCtaUrl || 'section:audio_news';
   const isAudioCta = ctaTarget === 'section:audio_news' || /listen/i.test(siteSettings.headerCtaLabel || '');
+  const headerCustomStyle =
+    !darkMode && (siteSettings.headerBgColor || siteSettings.headerTextColor)
+      ? {
+          ...(siteSettings.headerBgColor ? { backgroundColor: siteSettings.headerBgColor } : {}),
+          ...(siteSettings.headerTextColor ? { color: siteSettings.headerTextColor } : {}),
+        }
+      : undefined;
 
   return (
     <header
-      style={siteSettings.headerBgColor ? { backgroundColor: siteSettings.headerBgColor } : undefined}
+      style={headerCustomStyle}
       className="sticky top-0 z-40 bg-white/95 dark:bg-[#0B0F17]/95 backdrop-blur-xl border-b border-neutral-200/80 dark:border-neutral-800/80 shadow-xs"
     >
       {visualEditMode && permissions.canCustomizeSite && (
@@ -220,7 +230,10 @@ export function Header() {
                 {siteSettings.brandMarkText || 'i'}
               </span>
             )}
-            <span className="font-display font-extrabold text-base sm:text-xl tracking-tight text-neutral-900 dark:text-white group-hover:text-[#E1262D] transition-colors whitespace-nowrap shrink-0">
+            <span
+              style={!darkMode && siteSettings.headerTextColor ? { color: siteSettings.headerTextColor } : undefined}
+              className="font-display font-extrabold text-base sm:text-xl tracking-tight text-neutral-900 dark:text-white group-hover:text-[#E1262D] transition-colors whitespace-nowrap shrink-0"
+            >
               {siteSettings.siteName || 'iconpostbd'}
             </span>
           </a>
@@ -250,14 +263,20 @@ export function Header() {
                 key={item.id}
                 type="button"
                 onClick={() => handleNavClick(item)}
-                style={active ? { color: brandColor } : undefined}
+                style={
+                  active
+                    ? { color: brandColor }
+                    : !darkMode && siteSettings.headerTextColor
+                      ? { color: siteSettings.headerTextColor }
+                      : undefined
+                }
                 className={`relative py-4 sm:py-5 text-xs sm:text-[13px] tracking-[0.01em] font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                   active
                     ? 'text-[#E1262D]'
                     : 'text-neutral-700 dark:text-neutral-300 hover:text-neutral-950 dark:hover:text-white'
                 }`}
               >
-                {item.label}
+                {tNav(item.label)}
                 {active && (
                   <span
                     style={{ backgroundColor: brandColor }}
@@ -313,11 +332,11 @@ export function Header() {
               <button
                 type="button"
                 onClick={() => void signOut()}
-                aria-label="Sign out"
+                aria-label={t.signOut}
                 className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs font-bold bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 rounded hover:opacity-90 transition-opacity cursor-pointer whitespace-nowrap shrink-0"
               >
                 <LogOut className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Sign Out</span>
+                <span className="hidden sm:inline">{t.signOut}</span>
               </button>
             </div>
           ) : (
@@ -332,7 +351,11 @@ export function Header() {
               ) : (
                 <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
               )}
-              <span>{siteSettings.headerCtaLabel || 'Listen Live'}</span>
+              <span>
+                {!siteSettings.headerCtaLabel || siteSettings.headerCtaLabel === 'Listen Live'
+                  ? t.listenLive
+                  : siteSettings.headerCtaLabel}
+              </span>
             </button>
           )}
         </div>

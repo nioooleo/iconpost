@@ -130,7 +130,7 @@ function NewspaperShell() {
       className={`min-h-screen flex flex-col transition-colors ${
         isStandaloneWorkspace
           ? 'bg-[#F5F6FA] dark:bg-[#090D16] text-slate-900 dark:text-neutral-100'
-          : 'bg-[#FDFBF7] dark:bg-[#0B0F17] text-neutral-900 dark:text-neutral-100'
+          : 'site-shell-surface bg-[#FDFBF7] dark:bg-[#0B0F17] text-neutral-900 dark:text-neutral-100'
       }`}
     >
       {!isStandaloneWorkspace && <Header />}

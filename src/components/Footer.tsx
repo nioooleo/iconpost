@@ -67,6 +67,9 @@ export function Footer() {
     subscribeNewsletter,
     bookmarks,
     setBookmarksDrawerOpen,
+    t,
+    tCat,
+    tNav,
   } = useNewspaper();
 
   const [email, setEmail] = useState('');
@@ -144,7 +147,10 @@ export function Footer() {
 
   return (
     <footer
-      style={siteSettings.footerBgColor ? { backgroundColor: siteSettings.footerBgColor } : undefined}
+      style={{
+        backgroundColor: siteSettings.footerBgColor || '#0B0F17',
+        color: siteSettings.footerTextColor || '#D4D4D8',
+      }}
       className="bg-[#0B0F17] text-neutral-300 border-t-2 border-neutral-800 mt-14"
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10 sm:py-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-8 lg:gap-8 text-xs">
@@ -238,7 +244,7 @@ export function Footer() {
         {/* Column 2: Curated Editorial Desks */}
         <div className="lg:col-span-3 space-y-3.5">
           <div className="text-[11px] font-mono font-bold uppercase tracking-widest text-white pb-2 border-b border-neutral-800">
-            Editorial Desks
+            {t.editorialDesks}
           </div>
           <div className="grid grid-cols-2 gap-x-4 gap-y-2">
             {displayedDesks.map((cat) => (
@@ -254,9 +260,9 @@ export function Footer() {
                   setActiveView('frontpage');
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
-                className="text-left text-neutral-400 hover:text-white py-0.5 transition-colors cursor-pointer truncate"
+                className="text-left opacity-80 hover:opacity-100 hover:text-white py-0.5 transition-colors cursor-pointer truncate"
               >
-                {cat.name}
+                {tCat(cat.name)}
               </button>
             ))}
           </div>
@@ -284,7 +290,7 @@ export function Footer() {
         {/* Column 3: Publication, Charter & Trust Pages */}
         <div className="lg:col-span-2 space-y-3.5">
           <div className="text-[11px] font-mono font-bold uppercase tracking-widest text-white pb-2 border-b border-neutral-800">
-            Publication
+            {t.publication}
           </div>
           <ul className="space-y-2">
             {footerLinks.map((item) => (
@@ -292,9 +298,9 @@ export function Footer() {
                 <button
                   type="button"
                   onClick={() => handleLinkClick(item)}
-                  className="text-left text-neutral-400 hover:text-white py-0.5 font-medium transition-colors cursor-pointer block w-full truncate"
+                  className="text-left opacity-80 hover:opacity-100 hover:text-white py-0.5 font-medium transition-colors cursor-pointer block w-full truncate"
                 >
-                  {item.label}
+                  {tNav(item.label)}
                 </button>
               </li>
             ))}
@@ -332,7 +338,7 @@ export function Footer() {
         {/* Column 4: Regional Bureaus & Morning Dispatch */}
         <div className="lg:col-span-3 space-y-4">
           <div className="text-[11px] font-mono font-bold uppercase tracking-widest text-white pb-2 border-b border-neutral-800">
-            Bureaus &amp; Dispatch
+            {t.bureausDispatch}
           </div>
 
           <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-[11px]">
@@ -350,7 +356,7 @@ export function Footer() {
                   setActiveView('frontpage');
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
-                className="flex items-center justify-between gap-1.5 text-left text-neutral-400 hover:text-white py-0.5 transition-colors cursor-pointer"
+                className="flex items-center justify-between gap-1.5 text-left opacity-80 hover:opacity-100 hover:text-white py-0.5 transition-colors cursor-pointer"
               >
                 <span className="inline-flex items-center gap-1 truncate">
                   <MapPin className="w-3 h-3 text-[#E1262D] shrink-0" />
@@ -367,7 +373,7 @@ export function Footer() {
             <form onSubmit={handleQuickSubscribe} className="pt-1 space-y-2">
               <div className="flex items-center gap-1.5 text-[11px] font-semibold text-neutral-300">
                 <Mail className="w-3.5 h-3.5 text-[#E1262D]" />
-                <span>Morning Briefing</span>
+                <span>{t.morningBriefing}</span>
               </div>
               <div className="flex items-center gap-2">
                 <input
@@ -443,7 +449,7 @@ export function Footer() {
               onClick={() => setBookmarksDrawerOpen(true)}
               className="hover:text-white transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
-              Saved Reading List ({bookmarks.length})
+              {t.savedReadingList} ({bookmarks.length})
             </button>
             {isStaffAuthenticated && (
               <button
@@ -463,7 +469,7 @@ export function Footer() {
               onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
               className="inline-flex items-center gap-1 hover:text-white transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
-              <span>Top</span>
+              <span>{t.topBtn}</span>
               <ArrowUp className="w-3 h-3" />
             </button>
           </div>

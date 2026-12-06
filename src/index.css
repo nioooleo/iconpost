@@ -6,6 +6,15 @@
     --font-display: 'Playfair Display', Georgia, serif;
     --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+    --brand-primary: #E1262D;
+    --brand-secondary: #0D47FF;
+    --site-page-bg: #FDFBF7;
+    --site-card-bg: #FFFFFF;
+    --site-text: #171717;
+    --site-breaking-bg: #111111;
+    --site-breaking-text: #FFFFFF;
+    --site-footer-bg: #0B0F17;
+    --site-footer-text: #D4D4D8;
   }
 
   html {
@@ -16,6 +25,15 @@
 
   body {
     overflow-x: clip;
+  }
+
+  html:not(.dark) .site-shell-surface {
+    background-color: var(--site-page-bg, #FDFBF7);
+    color: var(--site-text, #171717);
+  }
+
+  html:not(.dark) .site-card-surface {
+    background-color: var(--site-card-bg, #FFFFFF);
   }
 
   h1, h2, h3, .font-display {

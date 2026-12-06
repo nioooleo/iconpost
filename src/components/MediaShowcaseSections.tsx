@@ -39,8 +39,9 @@ const FALLBACK_MEDIA_IMG = '/src/assets/images/tech_science_screen_1795430986363
  * Video News: 65% Main Auto-Playing Video Broadcast Stage + Dual 15% Supporting Video Sections
  */
 export function VideoNewsSection({ section, editBar }: SectionProps) {
-  const { publishedArticles, openArticle, siteSettings } = useNewspaper();
+  const { publishedArticles, openArticle, siteSettings, t, tCat, tSectionTitle } = useNewspaper();
   const primaryColor = siteSettings.primaryColor || '#E1262D';
+  const localizedTitle = tSectionTitle(section);
 
   const videoPool = useMemo(() => {
     const withVideo = publishedArticles.filter((a) => Boolean(a.videoUrl));
@@ -164,7 +165,7 @@ export function VideoNewsSection({ section, editBar }: SectionProps) {
           </div>
 
           <div className="text-[10px] font-mono text-sky-300 uppercase truncate">
-            {art.category}
+            {tCat(art.category)}
           </div>
           <h3 className="font-display text-sm font-bold text-white leading-snug line-clamp-3 group-hover:text-amber-200 transition-colors">
             {art.title}
@@ -179,7 +180,7 @@ export function VideoNewsSection({ section, editBar }: SectionProps) {
       {editBar}
       <section
         id="section-video-news"
-        aria-label={section.title}
+        aria-label={localizedTitle}
         className="relative bg-[#070B13] text-white py-12 border-y border-white/10 overflow-hidden"
       >
 
@@ -194,7 +195,7 @@ export function VideoNewsSection({ section, editBar }: SectionProps) {
               </span>
               <div>
                 <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight">
-                  {section.title}
+                  {localizedTitle}
                 </h2>
                 {section.subtitle && (
                   <p className="text-xs text-neutral-400 mt-0.5">{section.subtitle}</p>
@@ -263,9 +264,9 @@ export function VideoNewsSection({ section, editBar }: SectionProps) {
               {/* Top Overlay Controls */}
               <div className="relative z-10 p-4 sm:p-5 flex items-center justify-between gap-3">
                 <div className="inline-flex items-center gap-2 px-3 py-1 rounded bg-black/60 backdrop-blur-md border border-white/15 text-[11px] font-mono">
-                  <span className="text-[#E1262D] font-bold uppercase">Auto-Play Desk</span>
+                  <span className="text-[#E1262D] font-bold uppercase">{t.videoNews}</span>
                   <span className="text-white/40">·</span>
-                  <span className="text-neutral-200">{mainVideo.category}</span>
+                  <span className="text-neutral-200">{tCat(mainVideo.category)}</span>
                 </div>
 
                 <div className="flex items-center gap-2">
@@ -312,7 +313,7 @@ export function VideoNewsSection({ section, editBar }: SectionProps) {
                     onClick={() => openArticle(mainVideo)}
                     className="inline-flex items-center gap-1 font-bold text-white hover:text-[#E1262D] transition-colors cursor-pointer"
                   >
-                    <span>Open Full Coverage</span>
+                    <span>{t.readFullDispatch}</span>
                     <ArrowUpRight className="w-3.5 h-3.5" />
                   </button>
                 </div>
@@ -341,8 +342,9 @@ type AudioDeskFilter = 'all' | 'national' | 'markets' | 'global';
  * Audio News: Listen to News, Chunked Voice Synthesis + Real MP3/OGG Playback, Seekable Timeline, Volume, Speed, Voice Selector & Auto-Next
  */
 export function AudioNewsSection({ section, editBar }: SectionProps) {
-  const { publishedArticles, openArticle, pushToast, siteSettings } = useNewspaper();
+  const { publishedArticles, openArticle, pushToast, siteSettings, t, tCat, tSectionTitle } = useNewspaper();
   const primaryColor = siteSettings.primaryColor || '#E1262D';
+  const localizedTitle = tSectionTitle(section);
 
   const [deskFilter, setDeskFilter] = useState<AudioDeskFilter>('all');
 
@@ -856,7 +858,7 @@ export function AudioNewsSection({ section, editBar }: SectionProps) {
               />
               <div className="min-w-0 space-y-1.5">
                 <div className="text-[11px] font-mono uppercase text-sky-300 font-bold">
-                  {currentTrack.category} · {currentTrack.sourceName || currentTrack.authorName}
+                  {tCat(currentTrack.category)} · {currentTrack.sourceName || currentTrack.authorName}
                 </div>
                 <button
                   type="button"
@@ -1028,13 +1030,13 @@ export function AudioNewsSection({ section, editBar }: SectionProps) {
           </div>
 
           {/* Right Playlist Queue (5 Cols) */}
-          <div className="lg:col-span-5 p-5 sm:p-6 flex flex-col justify-between bg-neutral-50/80 dark:bg-neutral-900">
+          <div className="site-card-surface lg:col-span-5 p-5 sm:p-6 flex flex-col justify-between bg-neutral-50/80 dark:bg-neutral-900">
             <div className="space-y-3 pb-3 mb-2 border-b border-neutral-200 dark:border-neutral-800">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <ListMusic className="w-4 h-4 text-[#0D47FF]" />
                   <h3 className="font-display text-base font-bold text-neutral-900 dark:text-white">
-                    {section.title} Queue
+                    {localizedTitle}
                   </h3>
                 </div>
                 <span className="font-mono text-[11px] text-neutral-500 tabular-nums">
@@ -1110,7 +1112,7 @@ export function AudioNewsSection({ section, editBar }: SectionProps) {
                     <div className="min-w-0 flex-1">
                       <div className="text-[10px] font-mono uppercase text-neutral-500 dark:text-neutral-400 truncate">
                         <span className="text-[#0D47FF] dark:text-sky-400 font-bold">
-                          {track.category}
+                          {tCat(track.category)}
                         </span>{' '}
                         · {track.readMinutes || 3} min · {track.sourceName || track.authorName}
                       </div>

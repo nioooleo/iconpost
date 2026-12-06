@@ -872,6 +872,8 @@ export interface MonetizationSettings {
 export interface SiteSettings {
   siteName: string;
   tagline?: string;
+  frontSlogan?: string;
+  breakingLabelText?: string;
   brandMarkText?: string;
   siteIconUrl?: string;
   faviconUrl?: string;
@@ -888,7 +890,14 @@ export interface SiteSettings {
   primaryColor?: string;
   secondaryColor?: string;
   headerBgColor?: string;
+  headerTextColor?: string;
+  breakingBgColor?: string;
+  breakingTextColor?: string;
+  pageBgColor?: string;
+  cardBgColor?: string;
+  textColor?: string;
   footerBgColor?: string;
+  footerTextColor?: string;
   displayFont?: string;
   bodyFont?: string;
   showBreakingBar?: boolean;

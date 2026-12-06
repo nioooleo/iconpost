@@ -4653,6 +4653,7 @@ export function NewsroomDashboard() {
                         onChange={(e) =>
                           updateLocalSettings({ ...localSettings, tagline: e.target.value })
                         }
+                        placeholder="বাংলাদেশ ও আন্তর্জাতিক নিরপেক্ষ সংবাদপত্র"
                         className="w-full min-h-[40px] p-2.5 rounded bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700"
                       />
                     </div>
@@ -4676,6 +4677,35 @@ export function NewsroomDashboard() {
                         }
                         placeholder="https://yourdomain.com"
                         className="w-full min-h-[40px] p-2.5 rounded bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 font-mono"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div className="sm:col-span-2">
+                      <label className="block font-semibold mb-1">
+                        Frontpage Slogan (Displayed Above Broadsheet)
+                      </label>
+                      <input
+                        type="text"
+                        value={localSettings.frontSlogan || ''}
+                        onChange={(e) =>
+                          updateLocalSettings({ ...localSettings, frontSlogan: e.target.value })
+                        }
+                        placeholder="সবার আগে, সঠিক সংবাদ · বাংলাদেশ ও আন্তর্জাতিক নিরপেক্ষ সংস্করণ"
+                        className="w-full min-h-[40px] p-2.5 rounded bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-semibold mb-1">Breaking Ticker Label</label>
+                      <input
+                        type="text"
+                        value={localSettings.breakingLabelText || ''}
+                        onChange={(e) =>
+                          updateLocalSettings({ ...localSettings, breakingLabelText: e.target.value })
+                        }
+                        placeholder="ব্রেকিং নিউজ"
+                        className="w-full min-h-[40px] p-2.5 rounded bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700"
                       />
                     </div>
                   </div>
@@ -4871,39 +4901,161 @@ export function NewsroomDashboard() {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-3 gap-3">
-                    <div>
-                      <label className="block font-semibold mb-1">Primary Accent</label>
-                      <input
-                        type="color"
-                        value={localSettings.primaryColor || '#E1262D'}
-                        onChange={(e) =>
-                          updateLocalSettings({ ...localSettings, primaryColor: e.target.value })
+                  <div className="p-3.5 rounded-xl bg-[#F8F9FD] dark:bg-neutral-950/60 border border-[#ECEFF5] dark:border-neutral-800 space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <div className="font-bold text-slate-900 dark:text-white">
+                          Full Site Color Palette Studio
+                        </div>
+                        <div className="text-[11px] text-slate-500">
+                          Customize header, breaking bar, page surface, cards, body typography, accents, and footer.
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateLocalSettings({
+                            ...localSettings,
+                            primaryColor: '#E1262D',
+                            secondaryColor: '#0D47FF',
+                            headerBgColor: '',
+                            headerTextColor: '',
+                            breakingBgColor: '',
+                            breakingTextColor: '#FFFFFF',
+                            pageBgColor: '#FDFBF7',
+                            cardBgColor: '#FFFFFF',
+                            textColor: '#171717',
+                            footerBgColor: '#0B0F17',
+                            footerTextColor: '#D4D4D8',
+                          })
                         }
-                        className="w-full h-10 rounded cursor-pointer"
-                      />
+                        className="px-2.5 py-1 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 text-[11px] font-semibold text-slate-700 dark:text-neutral-200 hover:border-[#E1262D] cursor-pointer"
+                      >
+                        Reset Default Colors
+                      </button>
                     </div>
-                    <div>
-                      <label className="block font-semibold mb-1">Secondary Accent</label>
-                      <input
-                        type="color"
-                        value={localSettings.secondaryColor || '#0D47FF'}
-                        onChange={(e) =>
-                          updateLocalSettings({ ...localSettings, secondaryColor: e.target.value })
-                        }
-                        className="w-full h-10 rounded cursor-pointer"
-                      />
-                    </div>
-                    <div>
-                      <label className="block font-semibold mb-1">Footer Bg Color</label>
-                      <input
-                        type="color"
-                        value={localSettings.footerBgColor || '#0B0F17'}
-                        onChange={(e) =>
-                          updateLocalSettings({ ...localSettings, footerBgColor: e.target.value })
-                        }
-                        className="w-full h-10 rounded cursor-pointer"
-                      />
+                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+                      <div>
+                        <label className="block font-semibold mb-1">Primary Accent</label>
+                        <input
+                          type="color"
+                          value={localSettings.primaryColor || '#E1262D'}
+                          onChange={(e) =>
+                            updateLocalSettings({ ...localSettings, primaryColor: e.target.value })
+                          }
+                          className="w-full h-9 rounded cursor-pointer border border-neutral-200 dark:border-neutral-700"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-semibold mb-1">Secondary Accent</label>
+                        <input
+                          type="color"
+                          value={localSettings.secondaryColor || '#0D47FF'}
+                          onChange={(e) =>
+                            updateLocalSettings({ ...localSettings, secondaryColor: e.target.value })
+                          }
+                          className="w-full h-9 rounded cursor-pointer border border-neutral-200 dark:border-neutral-700"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-semibold mb-1">Header Background</label>
+                        <input
+                          type="color"
+                          value={localSettings.headerBgColor || '#FFFFFF'}
+                          onChange={(e) =>
+                            updateLocalSettings({ ...localSettings, headerBgColor: e.target.value })
+                          }
+                          className="w-full h-9 rounded cursor-pointer border border-neutral-200 dark:border-neutral-700"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-semibold mb-1">Header Text</label>
+                        <input
+                          type="color"
+                          value={localSettings.headerTextColor || '#171717'}
+                          onChange={(e) =>
+                            updateLocalSettings({ ...localSettings, headerTextColor: e.target.value })
+                          }
+                          className="w-full h-9 rounded cursor-pointer border border-neutral-200 dark:border-neutral-700"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-semibold mb-1">Breaking Ticker Bg</label>
+                        <input
+                          type="color"
+                          value={localSettings.breakingBgColor || '#111111'}
+                          onChange={(e) =>
+                            updateLocalSettings({ ...localSettings, breakingBgColor: e.target.value })
+                          }
+                          className="w-full h-9 rounded cursor-pointer border border-neutral-200 dark:border-neutral-700"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-semibold mb-1">Breaking Ticker Text</label>
+                        <input
+                          type="color"
+                          value={localSettings.breakingTextColor || '#FFFFFF'}
+                          onChange={(e) =>
+                            updateLocalSettings({ ...localSettings, breakingTextColor: e.target.value })
+                          }
+                          className="w-full h-9 rounded cursor-pointer border border-neutral-200 dark:border-neutral-700"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-semibold mb-1">Page Background</label>
+                        <input
+                          type="color"
+                          value={localSettings.pageBgColor || '#FDFBF7'}
+                          onChange={(e) =>
+                            updateLocalSettings({ ...localSettings, pageBgColor: e.target.value })
+                          }
+                          className="w-full h-9 rounded cursor-pointer border border-neutral-200 dark:border-neutral-700"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-semibold mb-1">Card Surface</label>
+                        <input
+                          type="color"
+                          value={localSettings.cardBgColor || '#FFFFFF'}
+                          onChange={(e) =>
+                            updateLocalSettings({ ...localSettings, cardBgColor: e.target.value })
+                          }
+                          className="w-full h-9 rounded cursor-pointer border border-neutral-200 dark:border-neutral-700"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-semibold mb-1">Body Text Color</label>
+                        <input
+                          type="color"
+                          value={localSettings.textColor || '#171717'}
+                          onChange={(e) =>
+                            updateLocalSettings({ ...localSettings, textColor: e.target.value })
+                          }
+                          className="w-full h-9 rounded cursor-pointer border border-neutral-200 dark:border-neutral-700"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-semibold mb-1">Footer Bg Color</label>
+                        <input
+                          type="color"
+                          value={localSettings.footerBgColor || '#0B0F17'}
+                          onChange={(e) =>
+                            updateLocalSettings({ ...localSettings, footerBgColor: e.target.value })
+                          }
+                          className="w-full h-9 rounded cursor-pointer border border-neutral-200 dark:border-neutral-700"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-semibold mb-1">Footer Text Color</label>
+                        <input
+                          type="color"
+                          value={localSettings.footerTextColor || '#D4D4D8'}
+                          onChange={(e) =>
+                            updateLocalSettings({ ...localSettings, footerTextColor: e.target.value })
+                          }
+                          className="w-full h-9 rounded cursor-pointer border border-neutral-200 dark:border-neutral-700"
+                        />
+                      </div>
                     </div>
                   </div>
 
@@ -4986,7 +5138,7 @@ export function NewsroomDashboard() {
                     <div>
                       <label className="block font-semibold mb-1">Default Publication Language</label>
                       <select
-                        value={localSettings.defaultLanguage || 'en'}
+                        value={localSettings.defaultLanguage || 'bn'}
                         onChange={(e) =>
                           updateLocalSettings({
                             ...localSettings,
@@ -4995,8 +5147,8 @@ export function NewsroomDashboard() {
                         }
                         className="w-full min-h-[40px] p-2.5 rounded bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700"
                       >
-                        <option value="en">English (EN)</option>
                         <option value="bn">বাংলা · Bangla (BN)</option>
+                        <option value="en">English (EN)</option>
                         <option value="hi">हिन्दी · Hindi (HI)</option>
                         <option value="ar">العربية · Arabic RTL (AR)</option>
                         <option value="es">Español (ES)</option>

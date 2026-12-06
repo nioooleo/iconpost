@@ -38,6 +38,7 @@ export function BrandIdentityModal({
 
   const [siteName, setSiteName] = useState(siteSettings.siteName || 'iconpostbd');
   const [tagline, setTagline] = useState(siteSettings.tagline || '');
+  const [frontSlogan, setFrontSlogan] = useState(siteSettings.frontSlogan || '');
   const [brandMarkText, setBrandMarkText] = useState(siteSettings.brandMarkText || 'i');
   const [siteIconUrl, setSiteIconUrl] = useState(
     siteSettings.siteIconUrl || OFFICIAL_BRAND_LOGO_URL
@@ -46,6 +47,9 @@ export function BrandIdentityModal({
     siteSettings.faviconUrl || OFFICIAL_BRAND_FAVICON_URL
   );
   const [primaryColor, setPrimaryColor] = useState(siteSettings.primaryColor || '#E1262D');
+  const [secondaryColor, setSecondaryColor] = useState(siteSettings.secondaryColor || '#0D47FF');
+  const [headerBgColor, setHeaderBgColor] = useState(siteSettings.headerBgColor || '');
+  const [headerTextColor, setHeaderTextColor] = useState(siteSettings.headerTextColor || '');
   const [pickerTarget, setPickerTarget] = useState<'siteIcon' | 'favicon' | null>(null);
   const [uploadingTarget, setUploadingTarget] = useState<'siteIcon' | 'favicon' | null>(null);
   const [saving, setSaving] = useState(false);
@@ -55,10 +59,14 @@ export function BrandIdentityModal({
     if (!open) return;
     setSiteName(siteSettings.siteName || 'iconpostbd');
     setTagline(siteSettings.tagline || '');
+    setFrontSlogan(siteSettings.frontSlogan || '');
     setBrandMarkText(siteSettings.brandMarkText || 'i');
     setSiteIconUrl(siteSettings.siteIconUrl || OFFICIAL_BRAND_LOGO_URL);
     setFaviconUrl(siteSettings.faviconUrl || OFFICIAL_BRAND_FAVICON_URL);
     setPrimaryColor(siteSettings.primaryColor || '#E1262D');
+    setSecondaryColor(siteSettings.secondaryColor || '#0D47FF');
+    setHeaderBgColor(siteSettings.headerBgColor || '');
+    setHeaderTextColor(siteSettings.headerTextColor || '');
     setPickerTarget(null);
     setStatusBanner(null);
   }, [open, siteSettings]);
@@ -123,10 +131,14 @@ export function BrandIdentityModal({
       const res = await saveSiteSettings({
         siteName: siteName.trim() || 'iconpostbd',
         tagline: tagline.trim(),
+        frontSlogan: frontSlogan.trim(),
         brandMarkText: brandMarkText.trim() || 'i',
         siteIconUrl: siteIconUrl.trim(),
         faviconUrl: faviconUrl.trim(),
         primaryColor: primaryColor || '#E1262D',
+        secondaryColor: secondaryColor || '#0D47FF',
+        headerBgColor: headerBgColor.trim(),
+        headerTextColor: headerTextColor.trim(),
       });
       if (res?.ok === false) {
         setStatusBanner({ ok: false, msg: res.error || 'Failed to save brand identity settings.' });
@@ -186,7 +198,7 @@ export function BrandIdentityModal({
             </div>
           )}
 
-          {/* Brand Identity Text & Primary Color */}
+          {/* Brand Identity Text, Front Slogan & Theme Colors */}
           <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
             <div className="sm:col-span-5">
               <label className="block font-semibold mb-1 text-slate-700 dark:text-neutral-200">
@@ -212,7 +224,7 @@ export function BrandIdentityModal({
             </div>
             <div className="sm:col-span-2">
               <label className="block font-semibold mb-1 text-slate-700 dark:text-neutral-200">
-                Mark / Color
+                Mark / Accent
               </label>
               <div className="flex items-center gap-1.5">
                 <input
@@ -229,6 +241,75 @@ export function BrandIdentityModal({
                   title="Primary Brand Color"
                   className="w-9 h-[38px] rounded cursor-pointer border border-neutral-200 dark:border-neutral-700 bg-transparent"
                 />
+              </div>
+            </div>
+            <div className="sm:col-span-12">
+              <label className="block font-semibold mb-1 text-slate-700 dark:text-neutral-200">
+                Frontpage Slogan (Displayed on Live Frontpage Banner)
+              </label>
+              <input
+                type="text"
+                value={frontSlogan}
+                onChange={(e) => setFrontSlogan(e.target.value)}
+                placeholder="সবার আগে, সঠিক সংবাদ · বাংলাদেশ ও আন্তর্জাতিক নিরপেক্ষ সংস্করণ"
+                className="w-full min-h-[38px] px-3 py-2 rounded-lg bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700"
+              />
+            </div>
+            <div className="sm:col-span-12 grid grid-cols-3 gap-2.5">
+              <div>
+                <label className="block font-semibold mb-1 text-slate-700 dark:text-neutral-200">
+                  Secondary Accent
+                </label>
+                <input
+                  type="color"
+                  value={secondaryColor || '#0D47FF'}
+                  onChange={(e) => setSecondaryColor(e.target.value)}
+                  className="w-full h-9 rounded cursor-pointer border border-neutral-200 dark:border-neutral-700 bg-transparent"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold mb-1 text-slate-700 dark:text-neutral-200">
+                  Header Background
+                </label>
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="color"
+                    value={headerBgColor || '#FFFFFF'}
+                    onChange={(e) => setHeaderBgColor(e.target.value)}
+                    className="w-full h-9 rounded cursor-pointer border border-neutral-200 dark:border-neutral-700 bg-transparent"
+                  />
+                  {headerBgColor && (
+                    <button
+                      type="button"
+                      onClick={() => setHeaderBgColor('')}
+                      className="text-[10px] text-slate-500 hover:text-rose-600 cursor-pointer shrink-0"
+                    >
+                      Auto
+                    </button>
+                  )}
+                </div>
+              </div>
+              <div>
+                <label className="block font-semibold mb-1 text-slate-700 dark:text-neutral-200">
+                  Header Text
+                </label>
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="color"
+                    value={headerTextColor || '#171717'}
+                    onChange={(e) => setHeaderTextColor(e.target.value)}
+                    className="w-full h-9 rounded cursor-pointer border border-neutral-200 dark:border-neutral-700 bg-transparent"
+                  />
+                  {headerTextColor && (
+                    <button
+                      type="button"
+                      onClick={() => setHeaderTextColor('')}
+                      className="text-[10px] text-slate-500 hover:text-rose-600 cursor-pointer shrink-0"
+                    >
+                      Auto
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
           </div>

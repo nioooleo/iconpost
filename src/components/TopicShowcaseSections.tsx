@@ -145,8 +145,15 @@ function formatInstrumentPrice(
  * Markets & Commodities: Classic Financial Broadsheet Desk
  */
 export function MarketsCommoditiesSection({ section, editBar }: SectionProps) {
-  const { setSelectedCategory, setSelectedTag, setSearchQuery, setActiveView, siteSettings } =
-    useNewspaper();
+  const {
+    setSelectedCategory,
+    setSelectedTag,
+    setSearchQuery,
+    setActiveView,
+    siteSettings,
+    t,
+    tSectionTitle,
+  } = useNewspaper();
 
   const [marketData, setMarketData] = useState<LiveMarketPayload | null>(null);
   const [loadingMarkets, setLoadingMarkets] = useState(true);
@@ -291,8 +298,8 @@ export function MarketsCommoditiesSection({ section, editBar }: SectionProps) {
 
   const sectionHeading =
     section.title && !/Live Financial Desk/i.test(section.title)
-      ? section.title
-      : 'Markets & Commodities';
+      ? tSectionTitle(section)
+      : t.marketsCommodities;
 
   const activeCategoryMeta = MARKET_CATEGORIES.find((c) => c.id === selectedAsset) || MARKET_CATEGORIES[0];
   const activeQuotes = quotesByCategory.get(activeCategoryMeta.id) || [];
@@ -306,10 +313,10 @@ export function MarketsCommoditiesSection({ section, editBar }: SectionProps) {
         className="max-w-7xl mx-auto px-4 sm:px-6"
       >
         <div
-          className="bg-[#FAF8F4] dark:bg-[#0E131E] text-neutral-900 dark:text-white border border-neutral-200 dark:border-neutral-800 rounded-md overflow-hidden"
+          className="site-card-surface bg-[#FAF8F4] dark:bg-[#0E131E] text-neutral-900 dark:text-white border border-neutral-200 dark:border-neutral-800 rounded-md overflow-hidden"
         >
           {/* Classic Broadsheet Double Masthead Rule */}
-          <div className="border-b border-neutral-900/15 dark:border-neutral-800 px-4 py-4 sm:px-6 bg-white dark:bg-[#111726]">
+          <div className="site-card-surface border-b border-neutral-900/15 dark:border-neutral-800 px-4 py-4 sm:px-6 bg-white dark:bg-[#111726]">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
                 <span
@@ -341,13 +348,13 @@ export function MarketsCommoditiesSection({ section, editBar }: SectionProps) {
                 <button
                   type="button"
                   onClick={() => void loadMarkets(true)}
-                  aria-label="Refresh market quotes"
+                  aria-label={t.refresh}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[34px] rounded-sm border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 hover:border-[#E1262D] text-xs font-semibold text-neutral-800 dark:text-neutral-200 cursor-pointer transition-colors whitespace-nowrap"
                 >
                   <RefreshCw
                     className={`w-3.5 h-3.5 shrink-0 ${loadingMarkets ? 'animate-spin text-[#E1262D]' : ''}`}
                   />
-                  <span>{loadingMarkets ? 'Syncing' : 'Refresh'}</span>
+                  <span>{loadingMarkets ? t.updating : t.refresh}</span>
                 </button>
               </div>
             </div>

@@ -43,6 +43,16 @@ function toAbsoluteSafeUrl(rawUrl: string | undefined, baseUrl: string): string 
   }
 }
 
+function inferContentNativeLang(art?: { content?: string; title?: string; excerpt?: string; language?: LanguageCode } | null): LanguageCode {
+  if (!art) return 'en';
+  const sample = `${art.content || ''} ${art.title || ''} ${art.excerpt || ''}`.slice(0, 800);
+  if (/[\u0980-\u09FF]/.test(sample)) return 'bn';
+  if (/[\u0600-\u06FF]/.test(sample)) return 'ar';
+  if (/[\u0900-\u097F]/.test(sample)) return 'hi';
+  if (/[\u3040-\u30FF\u4E00-\u9FAF]/.test(sample)) return 'ja';
+  return (art.language as LanguageCode) || 'en';
+}
+
 export function ArticleReaderModal() {
   const {
     activeArticle,
@@ -67,8 +77,10 @@ export function ArticleReaderModal() {
     isStaffAuthenticated,
     pushToast,
     siteSettings,
+    language,
     isRtl,
     t,
+    tCat,
   } = useNewspaper();
 
   const [comments, setComments] = useState<CommentItem[]>([]);
@@ -95,6 +107,7 @@ export function ArticleReaderModal() {
   const [translated, setTranslated] = useState<{
     lang: LanguageCode;
     title: string;
+    subtitle?: string;
     excerpt: string;
     content: string;
   } | null>(null);
@@ -188,6 +201,43 @@ export function ArticleReaderModal() {
     };
   }, [activeArticle, fetchArticleComments, closeArticle, siteSettings.siteName]);
 
+  useEffect(() => {
+    if (!activeArticle) return;
+    const nativeLang = inferContentNativeLang(activeArticle);
+    if (language === nativeLang) {
+      setTranslated(null);
+      return;
+    }
+    let cancelled = false;
+    setTranslating(true);
+    fetch('/api/ai/translate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        title: activeArticle.title,
+        subtitle: activeArticle.subtitle || '',
+        excerpt: activeArticle.excerpt,
+        content: activeArticle.content,
+        targetLanguage: language,
+      }),
+    })
+      .then(async (resp) => {
+        const data = await resp.json();
+        if (!cancelled && resp.ok && data?.title && data?.content) {
+          setTranslated({ lang: language, ...data });
+        }
+      })
+      .catch(() => {
+        // Keep readable original text if network translation transiently fails
+      })
+      .finally(() => {
+        if (!cancelled) setTranslating(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeArticle, language]);
+
   const { prevStory, nextStory, relatedStories } = useMemo(() => {
     if (!activeArticle) {
       return { prevStory: null, nextStory: null, relatedStories: [] };
@@ -211,6 +261,7 @@ export function ArticleReaderModal() {
   if (!activeArticle) return null;
 
   const displayTitle = translated ? translated.title : activeArticle.title;
+  const displaySubtitle = translated?.subtitle || activeArticle.subtitle;
   const displayExcerpt = translated ? translated.excerpt : activeArticle.excerpt;
   const displayContent = translated ? translated.content : activeArticle.content;
   const paragraphs = displayContent.split(/\n\s*\n/).filter(Boolean);
@@ -338,7 +389,8 @@ export function ArticleReaderModal() {
   };
 
   const handleTranslate = async (lang: LanguageCode) => {
-    if (lang === 'en') {
+    const nativeLang = inferContentNativeLang(activeArticle);
+    if (lang === nativeLang) {
       setTranslated(null);
       return;
     }
@@ -349,6 +401,7 @@ export function ArticleReaderModal() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           title: activeArticle.title,
+          subtitle: activeArticle.subtitle || '',
           excerpt: activeArticle.excerpt,
           content: activeArticle.content,
           targetLanguage: lang,
@@ -422,7 +475,7 @@ export function ArticleReaderModal() {
               }}
               className="px-2 py-0.5 bg-[#E1262D] hover:opacity-90 text-white font-bold uppercase rounded-sm shrink-0 cursor-pointer transition-opacity"
             >
-              {activeArticle.category}
+              {tCat(activeArticle.category)}
             </button>
             <span className="font-mono text-neutral-500 truncate">{activeArticle.displayDate}</span>
             <span className="hidden sm:inline text-neutral-400">·</span>
@@ -438,16 +491,16 @@ export function ArticleReaderModal() {
               <select
                 aria-label="Translate article"
                 disabled={translating}
-                value={translated?.lang || 'en'}
+                value={translated?.lang || language}
                 onChange={(e) => void handleTranslate(e.target.value as LanguageCode)}
                 className="bg-transparent text-xs font-semibold uppercase focus:outline-none cursor-pointer"
               >
+                <option value="bn">BN · বাংলা</option>
                 <option value="en">EN</option>
                 <option value="es">ES</option>
                 <option value="fr">FR</option>
                 <option value="de">DE</option>
                 <option value="ja">JA</option>
-                <option value="bn">BN · বাংলা</option>
                 <option value="hi">HI · हिन्दी</option>
                 <option value="ar">AR · العربية</option>
               </select>
@@ -520,9 +573,9 @@ export function ArticleReaderModal() {
             {displayTitle}
           </h1>
 
-          {activeArticle.subtitle && (
+          {displaySubtitle && (
             <p className="mt-3 text-lg text-neutral-600 dark:text-neutral-300 leading-relaxed">
-              {activeArticle.subtitle}
+              {displaySubtitle}
             </p>
           )}
 
@@ -581,7 +634,7 @@ export function ArticleReaderModal() {
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1 font-bold text-[#0D47FF] dark:text-sky-400 hover:underline whitespace-nowrap"
                   >
-                    <span>Original Publisher</span>
+                    <span>{t.openOriginalDispatch}</span>
                     <ExternalLink className="w-3 h-3" />
                   </a>
                 )}
@@ -844,7 +897,7 @@ export function ArticleReaderModal() {
                     />
                     <div className="p-3 space-y-1">
                       <div className="font-mono text-[10px] font-bold uppercase text-[#E1262D]">
-                        {rel.category}
+                        {tCat(rel.category)}
                       </div>
                       <div className="font-display text-xs font-bold text-neutral-900 dark:text-white line-clamp-2 group-hover:text-[#E1262D] leading-snug">
                         {rel.title}

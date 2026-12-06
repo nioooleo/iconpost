@@ -431,6 +431,8 @@ export function PageBuilderModal({ initialPage, onClose, onSaved }: PageBuilderM
     savePage,
     mediaAssets,
     uploadMediaFile,
+    getLastUploadError,
+    pushToast,
     fetchPageRevisions,
     publishedArticles,
     managedCategories,
@@ -644,15 +646,21 @@ export function PageBuilderModal({ initialPage, onClose, onSaved }: PageBuilderM
     if (!file) return;
     const key = itemIdx !== undefined ? `${field}-${itemIdx}` : field;
     setUploadingField(key);
-    const asset = await uploadMediaFile(file, { title: file.name });
-    setUploadingField(null);
-    if (!asset) return;
-    if (field === 'ogImageUrl') {
-      setOgImageUrl(asset.url);
-    } else if (itemIdx !== undefined && (field === 'imageUrl' || field === 'videoUrl')) {
-      updateBlockItem(itemIdx, { [field]: asset.url });
-    } else {
-      updateSelectedBlock({ [field]: asset.url });
+    try {
+      const asset = await uploadMediaFile(file, { title: file.name });
+      if (!asset) {
+        pushToast('Upload Rejected', getLastUploadError() || 'Unable to upload file.');
+        return;
+      }
+      if (field === 'ogImageUrl') {
+        setOgImageUrl(asset.url);
+      } else if (itemIdx !== undefined && (field === 'imageUrl' || field === 'videoUrl')) {
+        updateBlockItem(itemIdx, { [field]: asset.url });
+      } else {
+        updateSelectedBlock({ [field]: asset.url });
+      }
+    } finally {
+      setUploadingField(null);
     }
   };
 
@@ -958,7 +966,11 @@ export function PageBuilderModal({ initialPage, onClose, onSaved }: PageBuilderM
                 type="file"
                 accept="application/json,.json"
                 className="sr-only"
-                onChange={(e) => void handleImportJson(e.target.files?.[0])}
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  e.target.value = '';
+                  void handleImportJson(f);
+                }}
               />
             </label>
 
@@ -1405,9 +1417,11 @@ export function PageBuilderModal({ initialPage, onClose, onSaved }: PageBuilderM
                                     type="file"
                                     accept="image/*,.ico,.jfif,.svg"
                                     className="sr-only"
-                                    onChange={(e) =>
-                                      void handleUploadBlockFile(e.target.files?.[0], 'imageUrl', idx)
-                                    }
+                                    onChange={(e) => {
+                                      const f = e.target.files?.[0];
+                                      e.target.value = '';
+                                      void handleUploadBlockFile(f, 'imageUrl', idx);
+                                    }}
                                   />
                                 </label>
                               </div>
@@ -1425,9 +1439,11 @@ export function PageBuilderModal({ initialPage, onClose, onSaved }: PageBuilderM
                                     type="file"
                                     accept="video/*"
                                     className="sr-only"
-                                    onChange={(e) =>
-                                      void handleUploadBlockFile(e.target.files?.[0], 'videoUrl', idx)
-                                    }
+                                    onChange={(e) => {
+                                      const f = e.target.files?.[0];
+                                      e.target.value = '';
+                                      void handleUploadBlockFile(f, 'videoUrl', idx);
+                                    }}
                                   />
                                 </label>
                               </div>
@@ -1460,7 +1476,11 @@ export function PageBuilderModal({ initialPage, onClose, onSaved }: PageBuilderM
                             type="file"
                             accept="image/*,.ico,.jfif,.svg"
                             className="sr-only"
-                            onChange={(e) => void handleUploadBlockFile(e.target.files?.[0], 'imageUrl')}
+                            onChange={(e) => {
+                              const f = e.target.files?.[0];
+                              e.target.value = '';
+                              void handleUploadBlockFile(f, 'imageUrl');
+                            }}
                           />
                         </label>
                       </div>
@@ -1509,7 +1529,11 @@ export function PageBuilderModal({ initialPage, onClose, onSaved }: PageBuilderM
                             type="file"
                             accept="video/*"
                             className="sr-only"
-                            onChange={(e) => void handleUploadBlockFile(e.target.files?.[0], 'videoUrl')}
+                            onChange={(e) => {
+                              const f = e.target.files?.[0];
+                              e.target.value = '';
+                              void handleUploadBlockFile(f, 'videoUrl');
+                            }}
                           />
                         </label>
                       </div>
@@ -1534,7 +1558,11 @@ export function PageBuilderModal({ initialPage, onClose, onSaved }: PageBuilderM
                             type="file"
                             accept="application/pdf,.pdf"
                             className="sr-only"
-                            onChange={(e) => void handleUploadBlockFile(e.target.files?.[0], 'pdfUrl')}
+                            onChange={(e) => {
+                              const f = e.target.files?.[0];
+                              e.target.value = '';
+                              void handleUploadBlockFile(f, 'pdfUrl');
+                            }}
                           />
                         </label>
                       </div>
@@ -1575,7 +1603,11 @@ export function PageBuilderModal({ initialPage, onClose, onSaved }: PageBuilderM
                             type="file"
                             accept="audio/*"
                             className="sr-only"
-                            onChange={(e) => void handleUploadBlockFile(e.target.files?.[0], 'audioUrl')}
+                            onChange={(e) => {
+                              const f = e.target.files?.[0];
+                              e.target.value = '';
+                              void handleUploadBlockFile(f, 'audioUrl');
+                            }}
                           />
                         </label>
                       </div>
@@ -2002,7 +2034,11 @@ export function PageBuilderModal({ initialPage, onClose, onSaved }: PageBuilderM
                             type="file"
                             accept="image/*,.ico,.jfif,.svg"
                             className="sr-only"
-                            onChange={(e) => void handleUploadBlockFile(e.target.files?.[0], 'ogImageUrl')}
+                            onChange={(e) => {
+                              const f = e.target.files?.[0];
+                              e.target.value = '';
+                              void handleUploadBlockFile(f, 'ogImageUrl');
+                            }}
                           />
                         </label>
                       </div>

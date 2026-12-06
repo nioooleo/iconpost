@@ -478,15 +478,20 @@ service cloud.firestore {
     function isValidSettings(data) {
       return data.keys().hasAll(['siteName', 'defaultLanguage', 'enableComments', 'enableAiGeo', 'updatedBy', 'updatedAt'])
         && data.keys().hasOnly([
-          'siteName', 'tagline', 'brandMarkText', 'siteIconUrl', 'faviconUrl', 'primaryDomain',
+          'siteName', 'tagline', 'frontSlogan', 'breakingLabelText',
+          'brandMarkText', 'siteIconUrl', 'faviconUrl', 'primaryDomain',
           'headerCtaLabel', 'headerCtaUrl', 'headerVariant',
           'footerCopyright', 'footerBio', 'primaryColor', 'secondaryColor',
-          'headerBgColor', 'footerBgColor', 'displayFont', 'bodyFont',
+          'headerBgColor', 'headerTextColor', 'breakingBgColor', 'breakingTextColor',
+          'pageBgColor', 'cardBgColor', 'textColor', 'footerBgColor', 'footerTextColor',
+          'displayFont', 'bodyFont',
           'showBreakingBar', 'showHeaderSearch', 'showFooterNewsletter', 'enableBookmarks', 'enableReaderSearch',
           'defaultLanguage', 'enableComments', 'enableAiGeo', 'updatedBy', 'updatedAt'
         ])
         && data.siteName is string && data.siteName.size() >= 2 && data.siteName.size() <= 80
         && (!('tagline' in data) || (data.tagline is string && data.tagline.size() <= 180))
+        && (!('frontSlogan' in data) || (data.frontSlogan is string && data.frontSlogan.size() <= 220))
+        && (!('breakingLabelText' in data) || (data.breakingLabelText is string && data.breakingLabelText.size() <= 60))
         && (!('brandMarkText' in data) || (data.brandMarkText is string && data.brandMarkText.size() <= 4))
         && (!('siteIconUrl' in data) || (data.siteIconUrl is string && data.siteIconUrl.size() <= 600))
         && (!('faviconUrl' in data) || (data.faviconUrl is string && data.faviconUrl.size() <= 600))
@@ -499,7 +504,14 @@ service cloud.firestore {
         && (!('primaryColor' in data) || (data.primaryColor is string && data.primaryColor.size() <= 24))
         && (!('secondaryColor' in data) || (data.secondaryColor is string && data.secondaryColor.size() <= 24))
         && (!('headerBgColor' in data) || (data.headerBgColor is string && data.headerBgColor.size() <= 24))
+        && (!('headerTextColor' in data) || (data.headerTextColor is string && data.headerTextColor.size() <= 24))
+        && (!('breakingBgColor' in data) || (data.breakingBgColor is string && data.breakingBgColor.size() <= 24))
+        && (!('breakingTextColor' in data) || (data.breakingTextColor is string && data.breakingTextColor.size() <= 24))
+        && (!('pageBgColor' in data) || (data.pageBgColor is string && data.pageBgColor.size() <= 24))
+        && (!('cardBgColor' in data) || (data.cardBgColor is string && data.cardBgColor.size() <= 24))
+        && (!('textColor' in data) || (data.textColor is string && data.textColor.size() <= 24))
         && (!('footerBgColor' in data) || (data.footerBgColor is string && data.footerBgColor.size() <= 24))
+        && (!('footerTextColor' in data) || (data.footerTextColor is string && data.footerTextColor.size() <= 24))
         && (!('displayFont' in data) || (data.displayFont is string && data.displayFont.size() <= 60))
         && (!('bodyFont' in data) || (data.bodyFont is string && data.bodyFont.size() <= 60))
         && (!('showBreakingBar' in data) || data.showBreakingBar is bool)

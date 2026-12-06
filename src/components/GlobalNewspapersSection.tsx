@@ -118,9 +118,20 @@ export function GlobalNewspapersSection({
   section: HomepageSection;
   editBar: React.ReactNode;
 }) {
-  const { openArticle, isBookmarked, toggleBookmark, siteSettings } = useNewspaper();
+  const {
+    openArticle,
+    isBookmarked,
+    toggleBookmark,
+    siteSettings,
+    language,
+    translateArticlesBatch,
+    getTranslatedArticleFields,
+    t,
+    tSectionTitle,
+  } = useNewspaper();
   const primaryColor = siteSettings.primaryColor || '#E1262D';
   const secondaryColor = siteSettings.secondaryColor || '#0D47FF';
+  const localizedTitle = tSectionTitle(section);
 
   const [selectedRegion, setSelectedRegion] = useState<GlobalRegionTab>('All');
   const [selectedCountryCode, setSelectedCountryCode] = useState<string>('ALL');
@@ -193,10 +204,23 @@ export function GlobalNewspapersSection({
     void loadGlobalNews(false);
   }, [loadGlobalNews]);
 
-  const leadStory = articles[0];
+  useEffect(() => {
+    if (articles.length === 0) return;
+    const timer = setTimeout(() => {
+      void translateArticlesBatch(articles.slice(0, 48), language);
+    }, 100);
+    return () => clearTimeout(timer);
+  }, [articles, language, translateArticlesBatch]);
+
+  const translatedArticles = useMemo(
+    () => articles.map((a) => getTranslatedArticleFields(a)),
+    [articles, getTranslatedArticleFields]
+  );
+
+  const leadStory = translatedArticles[0];
 
   const diverseFeatures = useMemo(() => {
-    const rest = articles.slice(1);
+    const rest = translatedArticles.slice(1);
     if (rest.length === 0) return [];
     const chosen: Article[] = [];
     const usedTypes = new Set<string>(leadStory?.sourceType ? [leadStory.sourceType] : []);
@@ -221,15 +245,15 @@ export function GlobalNewspapersSection({
       }
     }
     return chosen;
-  }, [articles, leadStory]);
+  }, [translatedArticles, leadStory]);
 
   const timelineStories = useMemo(() => {
     const taken = new Set<string>([
       ...(leadStory ? [leadStory.id] : []),
       ...diverseFeatures.map((d) => d.id),
     ]);
-    return articles.filter((a) => !taken.has(a.id)).slice(0, Math.max(10, section.itemCount || 18));
-  }, [articles, leadStory, diverseFeatures, section.itemCount]);
+    return translatedArticles.filter((a) => !taken.has(a.id)).slice(0, Math.max(10, section.itemCount || 18));
+  }, [translatedArticles, leadStory, diverseFeatures, section.itemCount]);
 
   const isFiltered =
     selectedRegion !== 'All' ||
@@ -256,7 +280,7 @@ export function GlobalNewspapersSection({
               <Globe2 className="w-4 h-4" />
             </span>
             <h2 className="font-display text-2xl sm:text-3xl font-bold text-neutral-900 dark:text-white tracking-tight text-balance">
-              {section.title || 'Global Newspapers & Live News'}
+              {localizedTitle}
             </h2>
           </div>
 
@@ -267,7 +291,7 @@ export function GlobalNewspapersSection({
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                 showTransparencyPanel
                   ? 'border-[#0D47FF] bg-[#0D47FF]/10 text-[#0D47FF] dark:text-sky-400'
-                  : 'border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-700 dark:text-neutral-200 hover:border-[#0D47FF]'
+                  : 'site-card-surface border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-700 dark:text-neutral-200 hover:border-[#0D47FF]'
               }`}
             >
               <ShieldCheck className="w-3.5 h-3.5 text-[#0D47FF] dark:text-sky-400 shrink-0" />
@@ -276,13 +300,13 @@ export function GlobalNewspapersSection({
             <button
               type="button"
               onClick={() => void loadGlobalNews(true)}
-              aria-label="Refresh global news"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-800 dark:text-neutral-200 hover:border-[#E1262D] font-semibold transition-colors cursor-pointer whitespace-nowrap"
+              aria-label={t.refresh}
+              className="site-card-surface inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-800 dark:text-neutral-200 hover:border-[#E1262D] font-semibold transition-colors cursor-pointer whitespace-nowrap"
             >
               <RefreshCw
                 className={`w-3.5 h-3.5 shrink-0 ${loading ? 'animate-spin text-[#E1262D]' : ''}`}
               />
-              <span>{loading ? 'Updating' : 'Refresh'}</span>
+              <span>{loading ? t.updating : t.refresh}</span>
             </button>
           </div>
         </div>
@@ -328,7 +352,7 @@ export function GlobalNewspapersSection({
         )}
 
         {/* Clean Single-Line Multi-Axis Filter Console */}
-        <div className="rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 shadow-xs overflow-hidden">
+        <div className="site-card-surface rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 shadow-xs overflow-hidden">
           <div
             style={{
               backgroundImage: `linear-gradient(to right, ${primaryColor}, ${secondaryColor})`,
@@ -400,7 +424,7 @@ export function GlobalNewspapersSection({
                   onChange={(e) => setSelectedCountryCode(e.target.value)}
                   className="flex-1 sm:flex-none sm:w-56 min-w-0 h-8 px-2.5 text-xs font-semibold rounded-lg border border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-950 text-neutral-900 dark:text-white focus:outline-none focus:border-[#E1262D] cursor-pointer"
                 >
-                  <option value="ALL">All Countries ({GLOBAL_COUNTRIES.length})</option>
+                  <option value="ALL">{t.allCountries} ({GLOBAL_COUNTRIES.length})</option>
                   {filteredCountryList.map((c) => (
                     <option key={c.code} value={c.code}>
                       {c.name} — {c.region}
@@ -507,6 +531,7 @@ export function GlobalNewspapersSection({
               <div className="flex items-center flex-nowrap gap-1 p-1 rounded-lg bg-neutral-100 dark:bg-neutral-950 overflow-x-auto no-scrollbar">
                 {SOURCE_TYPE_TABS.map(({ id, label, Icon }) => {
                   const active = sourceType === id;
+                  const tabLabel = id === 'all' ? t.allSources : label;
                   return (
                     <button
                       key={id}
@@ -519,7 +544,7 @@ export function GlobalNewspapersSection({
                       }`}
                     >
                       <Icon className="w-3.5 h-3.5 shrink-0" />
-                      <span>{label}</span>
+                      <span>{tabLabel}</span>
                     </button>
                   );
                 })}
@@ -528,6 +553,16 @@ export function GlobalNewspapersSection({
               <div className="flex items-center flex-nowrap gap-4 overflow-x-auto no-scrollbar text-xs font-semibold px-0.5 shrink-0">
                 {LENS_TABS.map((item) => {
                   const active = lens === item.id;
+                  const lensLabel =
+                    item.id === 'all'
+                      ? t.allVerified
+                      : item.id === 'breaking'
+                        ? t.breakingAndLive
+                        : item.id === 'trending'
+                          ? t.trending
+                          : item.id === 'diverse'
+                            ? t.diversePerspectives
+                            : t.hiddenOverlooked;
                   return (
                     <button
                       key={item.id}
@@ -540,7 +575,7 @@ export function GlobalNewspapersSection({
                           : 'text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white'
                       }`}
                     >
-                      {item.label}
+                      {lensLabel}
                       {active && (
                         <span
                           style={{ backgroundColor: primaryColor }}
@@ -703,7 +738,7 @@ export function GlobalNewspapersSection({
                         onClick={() => openArticle(leadStory)}
                         className="inline-flex items-center gap-1.5 font-bold text-white hover:text-amber-300 transition-colors cursor-pointer whitespace-nowrap"
                       >
-                        <span>Read Full Briefing</span>
+                        <span>{t.readFullDispatch}</span>
                         <ArrowUpRight className="w-4 h-4" />
                       </button>
                       {leadStory.sourceUrl && (
@@ -713,7 +748,7 @@ export function GlobalNewspapersSection({
                           rel="noopener noreferrer"
                           className="inline-flex items-center gap-1 text-neutral-300 hover:text-white transition-colors whitespace-nowrap"
                         >
-                          <span>Verify Original Source</span>
+                          <span>{t.openOriginalDispatch}</span>
                           <ExternalLink className="w-3.5 h-3.5" />
                         </a>
                       )}
@@ -728,7 +763,7 @@ export function GlobalNewspapersSection({
                   {diverseFeatures.map((art, idx) => (
                     <article
                       key={`g-div-${art.id}-${idx}`}
-                      className="rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 hover:border-[#E1262D] transition-all overflow-hidden flex flex-col justify-between group shadow-xs"
+                      className="site-card-surface rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 hover:border-[#E1262D] transition-all overflow-hidden flex flex-col justify-between group shadow-xs"
                     >
                       <div>
                         <button
@@ -818,7 +853,7 @@ export function GlobalNewspapersSection({
             </div>
 
             {/* Right 5 Columns: Live Multi-Source Timeline & Hidden/Overlooked Reports */}
-            <aside className="lg:col-span-5 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl overflow-hidden flex flex-col shadow-sm">
+            <aside className="site-card-surface lg:col-span-5 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl overflow-hidden flex flex-col shadow-sm">
               <div
                 style={{ backgroundColor: primaryColor }}
                 className="h-[3px] w-full shrink-0"
@@ -827,10 +862,10 @@ export function GlobalNewspapersSection({
                 <Radio style={{ color: primaryColor }} className="w-4 h-4 shrink-0" />
                 <h3 className="font-display text-base sm:text-lg font-bold text-neutral-900 dark:text-white truncate">
                   {lens === 'overlooked'
-                    ? 'Hidden & Overlooked Dispatches'
+                    ? t.hiddenOverlooked
                     : activeCountry
-                      ? `${activeCountry.name} Wire Dispatches`
-                      : 'International Wire Feed'}
+                      ? `${activeCountry.name}`
+                      : t.globalNewspapers}
                 </h3>
               </div>
 

@@ -29,8 +29,13 @@ export function HeroEditorial({ sectionConfig }: { sectionConfig?: HomepageSecti
     openCmsWorkspace,
     visualEditMode,
     permissions,
+    siteSettings,
     t,
+    tCat,
   } = useNewspaper();
+
+  const primaryColor = siteSettings.primaryColor || '#E1262D';
+  const secondaryColor = siteSettings.secondaryColor || '#0D47FF';
 
   const sliderCount = sectionConfig?.itemCount || 5;
   const autoPlayMs = sectionConfig?.autoPlayMs || 6000;
@@ -196,7 +201,7 @@ export function HeroEditorial({ sectionConfig }: { sectionConfig?: HomepageSecti
               >
                 <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono uppercase tracking-wider">
                   <span className="text-[#ff6b70] font-bold">
-                    {activeSlide.category}
+                    {tCat(activeSlide.category)}
                   </span>
                   <span className="text-neutral-500">·</span>
                   <span className="text-neutral-300 tabular-nums">{activeSlide.displayDate}</span>
@@ -224,14 +229,14 @@ export function HeroEditorial({ sectionConfig }: { sectionConfig?: HomepageSecti
 
                 <div className="pt-2 flex flex-wrap items-center justify-between gap-4">
                   <div className="flex items-center gap-3 text-xs text-neutral-300">
-                    <span className="font-semibold text-white">By {activeSlide.authorName}</span>
+                    <span className="font-semibold text-white">{activeSlide.authorName}</span>
                     <span className="text-neutral-500">·</span>
                     <button
                       type="button"
                       onClick={() => openArticle(activeSlide)}
                       className="inline-flex items-center gap-1 font-bold text-white hover:text-[#E1262D] transition-colors cursor-pointer"
                     >
-                      <span>Read Full Dispatch</span>
+                      <span>{t.readFullDispatch}</span>
                       <ArrowUpRight className="w-3.5 h-3.5" />
                     </button>
                   </div>
@@ -268,11 +273,11 @@ export function HeroEditorial({ sectionConfig }: { sectionConfig?: HomepageSecti
         </div>
 
         {/* RIGHT 25%: Trending Now Sidebar */}
-        <aside className="bg-white/90 dark:bg-neutral-900/90 backdrop-blur-md border border-neutral-200 dark:border-neutral-800 rounded-lg p-4 sm:p-5 flex flex-col justify-between shadow-sm">
+        <aside className="site-card-surface bg-white/90 dark:bg-neutral-900/90 backdrop-blur-md border border-neutral-200 dark:border-neutral-800 rounded-lg p-4 sm:p-5 flex flex-col justify-between shadow-sm">
           <div>
             <div className="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-neutral-200 dark:border-neutral-800">
               <div className="flex items-center gap-2">
-                <Flame className="w-4 h-4 text-[#E1262D]" />
+                <Flame style={{ color: primaryColor }} className="w-4 h-4" />
                 <h2 className="font-display text-base font-bold text-neutral-900 dark:text-white uppercase tracking-tight">
                   {t.trending}
                 </h2>
@@ -300,8 +305,10 @@ export function HeroEditorial({ sectionConfig }: { sectionConfig?: HomepageSecti
                     </span>
                     <div className="min-w-0 flex-1">
                       <div className="text-[10px] font-mono text-neutral-500 dark:text-neutral-400 uppercase truncate">
-                        <span className="text-[#0D47FF] dark:text-sky-400 font-bold">{story.category}</span> ·{' '}
-                        {story.sourceName || `${story.readMinutes || 3}m`}
+                        <span style={{ color: secondaryColor }} className="dark:text-sky-400 font-bold">
+                          {tCat(story.category)}
+                        </span>{' '}
+                        · {story.sourceName || `${story.readMinutes || 3}m`}
                       </div>
                       <h3 className="text-xs sm:text-[13px] font-bold text-neutral-900 dark:text-white leading-snug line-clamp-2 group-hover:text-[#E1262D] transition-colors mt-0.5">
                         {story.title}
@@ -350,7 +357,7 @@ export function HeroEditorial({ sectionConfig }: { sectionConfig?: HomepageSecti
               className="flex items-center justify-center gap-1.5 py-2 px-2 rounded bg-neutral-100 dark:bg-neutral-800 hover:bg-[#0D47FF] hover:text-white font-semibold transition-colors cursor-pointer"
             >
               <Headphones className="w-3.5 h-3.5" />
-              <span>Audio News</span>
+              <span>{t.audioNewsBtn}</span>
             </button>
             <button
               type="button"
@@ -358,7 +365,7 @@ export function HeroEditorial({ sectionConfig }: { sectionConfig?: HomepageSecti
               className="flex items-center justify-center gap-1.5 py-2 px-2 rounded bg-neutral-100 dark:bg-neutral-800 hover:bg-[#E1262D] hover:text-white font-semibold transition-colors cursor-pointer"
             >
               <LayoutGrid className="w-3.5 h-3.5" />
-              <span>All Desks</span>
+              <span>{t.allDesksBtn}</span>
             </button>
           </div>
         </aside>

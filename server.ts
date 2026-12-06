@@ -302,6 +302,15 @@ function resolveSessionSigningSecret(): string {
       )
       .digest('hex');
   }
+  const storedAdmin = readStoredAdminSecret();
+  if (storedAdmin?.hash && storedAdmin?.salt) {
+    const derived = crypto
+      .createHmac('sha256', storedAdmin.hash)
+      .update(`session:${storedAdmin.salt}:${firebaseConfig.projectId || 'iconpostbd'}`)
+      .digest('hex');
+    fallbackInMemorySessionSecret = derived;
+    return derived;
+  }
   if (kvCachedSessionSecret && kvCachedSessionSecret.length >= 32) {
     return kvCachedSessionSecret;
   }
@@ -316,20 +325,6 @@ function resolveSessionSigningSecret(): string {
         }
         return saved;
       }
-    }
-    const storedAdmin = readStoredAdminSecret();
-    if (storedAdmin?.hash && storedAdmin?.salt) {
-      const derived = crypto
-        .createHmac('sha256', storedAdmin.hash)
-        .update(`session:${storedAdmin.salt}:${firebaseConfig.projectId || 'iconpostbd'}`)
-        .digest('hex');
-      fallbackInMemorySessionSecret = derived;
-      fs.writeFileSync(secretFile, derived, { mode: 0o600 });
-      if (hasExternalKv()) {
-        kvCachedSessionSecret = derived;
-        queueKvWrite(kvSetText(KV_KEY_SESSION_SECRET, derived));
-      }
-      return derived;
     }
     const generated = fallbackInMemorySessionSecret || crypto.randomBytes(32).toString('hex');
     fallbackInMemorySessionSecret = generated;
@@ -389,7 +384,7 @@ app.use((req: Request, res: Response, next: NextFunction) => {
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
     res.setHeader(
       'Access-Control-Allow-Headers',
-      'Content-Type, Authorization, X-Requested-With, Range, x-upload-mime, x-upload-filename, x-upload-title, x-upload-alt, x-upload-ratio'
+      'Content-Type, Authorization, X-Firebase-Id-Token, X-Requested-With, Range, x-upload-mime, x-upload-filename, x-upload-title, x-upload-alt, x-upload-ratio'
     );
   }
 
@@ -405,7 +400,7 @@ app.use((req: Request, res: Response, next: NextFunction) => {
   next();
 });
 
-app.use(express.json({ limit: '6mb' }));
+app.use(express.json({ limit: '12mb' }));
 
 // Strict MIME allowlist for safe newsroom uploads (blocks SVG, HTML, JS, executables)
 const UPLOAD_MIME_ALIASES: Record<string, string> = {
@@ -1135,19 +1130,14 @@ interface VerifiedUserClaims {
   uid: string;
   email?: string;
   email_verified?: boolean;
+  rawToken?: string;
 }
 
-async function verifyFirebaseBearerToken(req: Request): Promise<VerifiedUserClaims | null> {
-  const header = req.headers.authorization;
-  if (
-    !header ||
-    !header.startsWith('Bearer ') ||
-    header.startsWith('Bearer adm.') ||
-    header.startsWith('Bearer stf.')
-  ) {
+async function verifyFirebaseTokenString(rawToken: string): Promise<VerifiedUserClaims | null> {
+  const token = rawToken.trim();
+  if (!token || token.startsWith('adm.') || token.startsWith('stf.')) {
     return null;
   }
-  const token = header.slice(7).trim();
   const parts = token.split('.');
   if (parts.length !== 3) {
     return null;
@@ -1182,10 +1172,29 @@ async function verifyFirebaseBearerToken(req: Request): Promise<VerifiedUserClai
       uid: decodedPayload.sub,
       email: decodedPayload.email,
       email_verified: Boolean(decodedPayload.email_verified),
+      rawToken: token,
     };
   } catch {
     return null;
   }
+}
+
+async function verifyFirebaseBearerToken(req: Request): Promise<VerifiedUserClaims | null> {
+  const fbHeader = String(req.headers['x-firebase-id-token'] || '').trim();
+  if (fbHeader) {
+    const verified = await verifyFirebaseTokenString(fbHeader);
+    if (verified) return verified;
+  }
+  const header = req.headers.authorization;
+  if (
+    !header ||
+    !header.startsWith('Bearer ') ||
+    header.startsWith('Bearer adm.') ||
+    header.startsWith('Bearer stf.')
+  ) {
+    return null;
+  }
+  return verifyFirebaseTokenString(header.slice(7));
 }
 
 type ServerPermissionKey =
@@ -1849,13 +1858,25 @@ function sanitizeSiteSettingsInput(
     siteName: sanitizePlainText(mergedInput.siteName || 'iconpostbd', 80) || 'iconpostbd',
     brandMarkText: sanitizePlainText(mergedInput.brandMarkText || 'i', 4) || 'i',
     tagline: sanitizePlainText(mergedInput.tagline ?? '', 180),
+    frontSlogan: sanitizePlainText(mergedInput.frontSlogan ?? '', 220),
+    breakingLabelText: sanitizePlainText(mergedInput.breakingLabelText ?? '', 40),
     footerBio: sanitizePlainText(mergedInput.footerBio ?? '', 400),
     footerCopyright: sanitizePlainText(mergedInput.footerCopyright ?? '', 180),
     headerCtaLabel: sanitizePlainText(mergedInput.headerCtaLabel ?? 'Listen Live', 48),
+    defaultLanguage: ['en', 'es', 'fr', 'de', 'ja', 'bn', 'hi', 'ar'].includes(String(mergedInput.defaultLanguage || ''))
+      ? String(mergedInput.defaultLanguage)
+      : 'bn',
     primaryColor: sanitizeCssHexColor(mergedInput.primaryColor, String(base.primaryColor || '#E1262D')) || '#E1262D',
     secondaryColor: sanitizeCssHexColor(mergedInput.secondaryColor, String(base.secondaryColor || '#0D47FF')) || '#0D47FF',
     headerBgColor: sanitizeCssHexColor(mergedInput.headerBgColor, ''),
+    headerTextColor: sanitizeCssHexColor(mergedInput.headerTextColor, ''),
+    breakingBgColor: sanitizeCssHexColor(mergedInput.breakingBgColor, ''),
+    breakingTextColor: sanitizeCssHexColor(mergedInput.breakingTextColor, ''),
+    pageBgColor: sanitizeCssHexColor(mergedInput.pageBgColor, ''),
+    cardBgColor: sanitizeCssHexColor(mergedInput.cardBgColor, ''),
+    textColor: sanitizeCssHexColor(mergedInput.textColor, ''),
     footerBgColor: sanitizeCssHexColor(mergedInput.footerBgColor, String(base.footerBgColor || '#0B0F17')) || '#0B0F17',
+    footerTextColor: sanitizeCssHexColor(mergedInput.footerTextColor, ''),
     siteIconUrl: sanitizeClientMediaUrl(mergedInput.siteIconUrl ?? ''),
     faviconUrl: sanitizeClientMediaUrl(mergedInput.faviconUrl ?? ''),
     headerCtaUrl: sanitizeCmsActionUrl(mergedInput.headerCtaUrl ?? 'section:audio_news') || 'section:audio_news',
@@ -1957,14 +1978,12 @@ async function verifyAnyAuthorizedStaff(req: Request): Promise<AuthorizedActor |
         ? 'Super Admin'
         : matchedStaff?.role || '';
     if (!resolvedRole) {
-      const authHdr = String(req.headers.authorization || '');
-      const rawFbTok = authHdr.startsWith('Bearer ') ? authHdr.slice(7).trim() : '';
-      const firestoreRole = await fetchFirestoreUserRole(fbUser.uid, rawFbTok);
+      const firestoreRole = await fetchFirestoreUserRole(fbUser.uid, fbUser.rawToken || '');
       resolvedRole = firestoreRole || 'Registered User';
     }
     const perms = resolvePermissionsForRole(store, resolvedRole);
     return {
-      id: fbUser.uid,
+      id: matchedStaff?.id || fbUser.uid,
       email: fbUser.email || '',
       displayName: matchedStaff?.name || fbUser.email?.split('@')[0] || 'Staff Member',
       role: resolvedRole,
@@ -1977,6 +1996,8 @@ async function verifyAnyAuthorizedStaff(req: Request): Promise<AuthorizedActor |
 
 const DEFAULT_RSS_FEEDS = [
   // Bangladesh National Newspapers, TV Broadcasters & Verified Websites
+  { id: 'prothomalo-bn', name: 'প্রথম আলো (Prothom Alo)', url: 'https://www.prothomalo.com/feed', category: 'Bangladesh National', enabled: true },
+  { id: 'bbc-bangla', name: 'BBC বাংলা', url: 'https://news.google.com/rss/search?q=site:bbc.com/bengali&hl=bn&gl=BD&ceid=BD:bn', category: 'International', enabled: true },
   { id: 'dailystar-news', name: 'The Daily Star', url: 'https://www.thedailystar.net/news/rss.xml', category: 'Bangladesh National', enabled: true },
   { id: 'dailystar-biz', name: 'The Daily Star Business', url: 'https://www.thedailystar.net/business/rss.xml', category: 'Business', enabled: true },
   { id: 'dailystar-sports', name: 'The Daily Star Sports', url: 'https://www.thedailystar.net/sports/rss.xml', category: 'Sports', enabled: true },
@@ -2827,7 +2848,7 @@ function parseRssXmlItems(
         year: 'numeric',
       }),
       readMinutes: Math.max(2, Math.ceil(fullContent.split(/\s+/).length / 180)),
-      language: 'en',
+      language: /[\u0980-\u09FF]/.test(title) ? 'bn' : 'en',
     });
   }
   return items;
@@ -4653,6 +4674,98 @@ app.get('/api/auth/session', async (req, res) => {
     return;
   }
   res.json({ authenticated: false });
+});
+
+app.post('/api/auth/firebase-exchange', async (req, res) => {
+  const bodyToken = typeof req.body?.idToken === 'string' ? req.body.idToken : '';
+  const fbUser = bodyToken
+    ? await verifyFirebaseTokenString(bodyToken)
+    : await verifyFirebaseBearerToken(req);
+
+  if (!fbUser || !fbUser.email_verified) {
+    res.status(401).json({ error: 'Verified Google / Firebase account token is required.' });
+    return;
+  }
+
+  let store = readCmsStore();
+  if (hasExternalKv()) {
+    await ensureServerlessStoreHydrated();
+    store = readCmsStore();
+  }
+
+  const emailLower = (fbUser.email || '').toLowerCase();
+  const isSuperAdmin = emailLower === 'nioooleo@gmail.com';
+  const matchedStaff = store.staffAccounts.find(
+    (a) => a.email.toLowerCase() === emailLower && a.status === 'active'
+  );
+
+  let resolvedRole = isSuperAdmin ? 'Super Admin' : matchedStaff?.role || '';
+  if (!resolvedRole) {
+    const fsRole = await fetchFirestoreUserRole(fbUser.uid, fbUser.rawToken || '');
+    resolvedRole = fsRole || '';
+  }
+
+  if (!resolvedRole) {
+    res.status(403).json({ error: 'Your account is not authorized as Admin or Newsroom Staff.' });
+    return;
+  }
+
+  const perms = resolvePermissionsForRole(store, resolvedRole);
+  if (!perms.canAccessNewsroom && !isSuperAdmin) {
+    res.status(403).json({ error: `Role "${resolvedRole}" does not currently have CMS Newsroom access.` });
+    return;
+  }
+
+  if (isSuperAdmin || resolvedRole === 'Super Admin') {
+    const subject = fbUser.email || getActiveAdminUsername() || 'super-admin';
+    const session = issueAdminBearerToken(
+      subject,
+      store.adminProfile.sessionTtlHours,
+      store.adminProfile.credentialVersion
+    );
+    setCmsSessionCookie(res, req, session.token, store.adminProfile.sessionTtlHours);
+    res.json({
+      authenticated: true,
+      mode: 'admin',
+      token: session.token,
+      expiresAt: session.expiresAt,
+      role: 'Super Admin',
+      username: store.adminProfile.username || subject,
+      permissions: resolvePermissionsForRole(store, 'Super Admin'),
+    });
+    return;
+  }
+
+  if (matchedStaff) {
+    const session = issueStaffBearerToken(
+      {
+        id: matchedStaff.id,
+        email: matchedStaff.email,
+        name: matchedStaff.name,
+        role: matchedStaff.role,
+        credentialVersion: matchedStaff.credentialVersion ?? 1,
+      },
+      store.adminProfile.sessionTtlHours
+    );
+    setCmsSessionCookie(res, req, session.token, store.adminProfile.sessionTtlHours);
+    res.json({
+      authenticated: true,
+      mode: 'staff',
+      token: session.token,
+      expiresAt: session.expiresAt,
+      role: matchedStaff.role,
+      account: sanitizeStaffAccount(matchedStaff),
+      permissions: perms,
+    });
+    return;
+  }
+
+  res.json({
+    authenticated: true,
+    mode: 'firebase',
+    role: resolvedRole,
+    permissions: perms,
+  });
 });
 
 app.post('/api/auth/logout', (req, res) => {
@@ -6516,6 +6629,7 @@ app.post(
         actor.permissions.canManageMedia ||
         actor.permissions.canWriteDraft ||
         actor.permissions.canEditAll ||
+        actor.permissions.canProofread ||
         actor.permissions.canPublish ||
         actor.permissions.canManagePages ||
         actor.permissions.canCustomizeSite ||
@@ -8417,49 +8531,468 @@ app.post('/api/ai/briefing', async (req, res) => {
   }
 });
 
-// Server-side Multilingual Translation
-app.post('/api/ai/translate', async (req, res) => {
-  const { title, excerpt, content, targetLanguage } = req.body ?? {};
-  const allowedLangs: Record<string, string> = {
-    en: 'English',
-    es: 'Spanish',
-    fr: 'French',
-    de: 'German',
-    ja: 'Japanese',
-    bn: 'Bengali (Bangla)',
-    hi: 'Hindi',
-    ar: 'Arabic',
-  };
-  const langName = allowedLangs[String(targetLanguage)];
-  if (!langName || typeof title !== 'string' || typeof content !== 'string') {
-    res.status(400).json({ error: 'Valid targetLanguage and article fields are required.' });
-    return;
-  }
-  const ai = createGeminiClient();
-  if (!ai) {
-    res.status(503).json({ error: 'Gemini API key is not configured in server secrets.' });
-    return;
-  }
+// Server-side Multilingual Translation Engine + LRU Cache (Live-ready across all 8 languages)
+const ALLOWED_TRANSLATE_LANGS: Record<string, string> = {
+  en: 'English',
+  es: 'Spanish',
+  fr: 'French',
+  de: 'German',
+  ja: 'Japanese',
+  bn: 'Bengali (Bangla)',
+  hi: 'Hindi',
+  ar: 'Arabic',
+};
 
+const translationStringCache = new Map<string, string>();
+const MAX_TRANSLATION_CACHE_ITEMS = 4000;
+
+function rememberTranslation(key: string, translated: string) {
+  if (!translated) return;
+  if (translationStringCache.size >= MAX_TRANSLATION_CACHE_ITEMS) {
+    const oldestKey = translationStringCache.keys().next().value;
+    if (oldestKey) translationStringCache.delete(oldestKey);
+  }
+  translationStringCache.set(key, translated);
+}
+
+function isAlreadyLikelyInTargetScript(text: string, targetLang: string): boolean {
+  const clean = text.trim();
+  if (!clean) return true;
+  if (targetLang === 'bn') {
+    const bnChars = (clean.match(/[\u0980-\u09FF]/g) || []).length;
+    const latinChars = (clean.match(/[a-zA-Z]/g) || []).length;
+    return bnChars >= 6 && bnChars > latinChars * 1.5;
+  }
+  if (targetLang === 'hi') {
+    const hiChars = (clean.match(/[\u0900-\u097F]/g) || []).length;
+    const latinChars = (clean.match(/[a-zA-Z]/g) || []).length;
+    return hiChars >= 6 && hiChars > latinChars * 1.5;
+  }
+  if (targetLang === 'ar') {
+    const arChars = (clean.match(/[\u0600-\u06FF]/g) || []).length;
+    const latinChars = (clean.match(/[a-zA-Z]/g) || []).length;
+    return arChars >= 6 && arChars > latinChars * 1.5;
+  }
+  if (targetLang === 'ja') {
+    const jaChars = (clean.match(/[\u3040-\u30FF\u4E00-\u9FAF]/g) || []).length;
+    const latinChars = (clean.match(/[a-zA-Z]/g) || []).length;
+    return jaChars >= 4 && jaChars > latinChars;
+  }
+  return false;
+}
+
+let gtxRateLimitedUntil = 0;
+
+function detectSourceLangCode(text: string): string {
+  const bnCount = (text.match(/[\u0980-\u09FF]/g) || []).length;
+  if (bnCount >= 2) return 'bn';
+  const hiCount = (text.match(/[\u0900-\u097F]/g) || []).length;
+  if (hiCount >= 2) return 'hi';
+  const arCount = (text.match(/[\u0600-\u06FF]/g) || []).length;
+  if (arCount >= 2) return 'ar';
+  const jaCount = (text.match(/[\u3040-\u30FF\u4E00-\u9FAF]/g) || []).length;
+  if (jaCount >= 2) return 'ja';
+  return 'en';
+}
+
+function splitTextForChunkedTranslate(text: string, maxLen = 430): string[] {
+  const clean = text.trim();
+  if (clean.length <= maxLen) return [clean];
+  const chunks: string[] = [];
+  let remaining = clean;
+  while (remaining.length > maxLen) {
+    let splitIdx = remaining.lastIndexOf('. ', maxLen);
+    if (splitIdx < Math.floor(maxLen * 0.45)) splitIdx = remaining.lastIndexOf('। ', maxLen);
+    if (splitIdx < Math.floor(maxLen * 0.45)) splitIdx = remaining.lastIndexOf(' ', maxLen);
+    if (splitIdx <= 0) splitIdx = maxLen;
+    chunks.push(remaining.slice(0, splitIdx + 1).trim());
+    remaining = remaining.slice(splitIdx + 1).trim();
+  }
+  if (remaining) chunks.push(remaining);
+  return chunks.filter(Boolean);
+}
+
+async function fetchMyMemorySingle(text: string, targetLang: string): Promise<string | null> {
+  const trimmed = text.trim();
+  if (!trimmed) return '';
+  const srcLang = detectSourceLangCode(trimmed);
+  if (srcLang === targetLang) return trimmed;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 7000);
+  try {
+    const endpoint = new URL('https://api.mymemory.translated.net/get');
+    endpoint.searchParams.set('q', trimmed.slice(0, 480));
+    endpoint.searchParams.set('langpair', `${srcLang}|${targetLang}`);
+    const resp = await fetch(endpoint.toString(), {
+      signal: controller.signal,
+      headers: { Accept: 'application/json' },
+    });
+    if (!resp.ok) return null;
+    const json = (await resp.json()) as {
+      responseStatus?: number;
+      responseData?: { translatedText?: string };
+    };
+    const out = String(json?.responseData?.translatedText || '').trim();
+    if (!out || /^MYMEMORY WARNING/i.test(out)) return null;
+    return out;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+async function fetchMyMemoryTranslate(text: string, targetLang: string): Promise<string | null> {
+  const parts = splitTextForChunkedTranslate(text, 430);
+  const translatedParts: string[] = [];
+  for (const part of parts) {
+    const piece = await fetchMyMemorySingle(part, targetLang);
+    if (!piece) return null;
+    translatedParts.push(piece);
+  }
+  return translatedParts.join(' ').trim() || null;
+}
+
+async function fetchGoogleSingleTranslate(text: string, targetLang: string): Promise<string | null> {
+  if (!ALLOWED_TRANSLATE_LANGS[targetLang]) return null;
+  const trimmed = text.trim();
+  if (!trimmed) return '';
+  if (Date.now() < gtxRateLimitedUntil) {
+    return fetchMyMemoryTranslate(trimmed, targetLang);
+  }
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 6500);
+  try {
+    const endpoint = new URL('https://translate.googleapis.com/translate_a/single');
+    endpoint.searchParams.set('client', 'gtx');
+    endpoint.searchParams.set('sl', 'auto');
+    endpoint.searchParams.set('tl', targetLang);
+    endpoint.searchParams.set('dt', 't');
+    endpoint.searchParams.set('q', trimmed);
+
+    const resp = await fetch(endpoint.toString(), {
+      signal: controller.signal,
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (compatible; iconpostbd/1.0)',
+        Accept: 'application/json',
+      },
+    });
+    if (resp.status === 429 || resp.status === 403) {
+      gtxRateLimitedUntil = Date.now() + 5 * 60_000;
+      return fetchMyMemoryTranslate(trimmed, targetLang);
+    }
+    if (!resp.ok) {
+      return fetchMyMemoryTranslate(trimmed, targetLang);
+    }
+    const json = (await resp.json()) as unknown;
+    if (!Array.isArray(json) || !Array.isArray(json[0])) {
+      return fetchMyMemoryTranslate(trimmed, targetLang);
+    }
+    const out = (json[0] as unknown[])
+      .map((seg) => (Array.isArray(seg) && typeof seg[0] === 'string' ? seg[0] : ''))
+      .join('')
+      .trim();
+    return out || fetchMyMemoryTranslate(trimmed, targetLang);
+  } catch {
+    return fetchMyMemoryTranslate(trimmed, targetLang);
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+async function tryGeminiBatchTranslate(
+  segments: string[],
+  targetLang: string
+): Promise<string[] | null> {
+  const ai = createGeminiClient();
+  const langName = ALLOWED_TRANSLATE_LANGS[targetLang];
+  if (!ai || !langName || segments.length === 0) return null;
   try {
     const response = await ai.models.generateContent({
       model: 'gemini-4-hydrogen',
-      contents: `Translate this journalistic dispatch into natural, publication-grade ${langName}.\n\nTitle: ${title.slice(0, 220)}\nExcerpt: ${String(excerpt || '').slice(0, 600)}\nContent: ${content.slice(0, 6000)}`,
+      contents: `Translate every string in the JSON array below into natural journalistic ${langName}. Preserve array length and order exactly.\n\n${JSON.stringify(segments)}`,
       config: {
         responseMimeType: 'application/json',
         responseSchema: {
           type: Type.OBJECT,
           properties: {
-            title: { type: Type.STRING },
-            excerpt: { type: Type.STRING },
-            content: { type: Type.STRING },
+            translations: {
+              type: Type.ARRAY,
+              items: { type: Type.STRING },
+            },
           },
         },
       },
     });
-    res.json(JSON.parse((response.text ?? '{}').trim()));
+    const parsed = JSON.parse((response.text ?? '{}').trim()) as { translations?: unknown };
+    if (
+      Array.isArray(parsed.translations) &&
+      parsed.translations.length === segments.length &&
+      parsed.translations.every((v) => typeof v === 'string' && v.trim().length > 0)
+    ) {
+      return parsed.translations as string[];
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+async function translateStringsBatch(texts: string[], targetLang: string): Promise<string[]> {
+  if (!ALLOWED_TRANSLATE_LANGS[targetLang] || texts.length === 0) return texts;
+  const results: string[] = [...texts];
+  const pendingIndices: number[] = [];
+
+  for (let i = 0; i < texts.length; i++) {
+    const raw = String(texts[i] || '').trim();
+    if (!raw) {
+      results[i] = '';
+      continue;
+    }
+    if (isAlreadyLikelyInTargetScript(raw, targetLang)) {
+      results[i] = raw;
+      continue;
+    }
+    const cacheKey = `${targetLang}:${crypto.createHash('sha1').update(raw).digest('hex')}`;
+    const cached = translationStringCache.get(cacheKey);
+    if (cached) {
+      results[i] = cached;
+      continue;
+    }
+    pendingIndices.push(i);
+  }
+
+  if (pendingIndices.length === 0) return results;
+
+  // Group into chunks
+  const chunks: number[][] = [];
+  let currentGroup: number[] = [];
+  let currentLen = 0;
+  for (const idx of pendingIndices) {
+    const len = String(texts[idx] || '').length;
+    if (currentGroup.length > 0 && (currentLen + len > 2400 || currentGroup.length >= 12)) {
+      chunks.push(currentGroup);
+      currentGroup = [];
+      currentLen = 0;
+    }
+    currentGroup.push(idx);
+    currentLen += len + 18;
+  }
+  if (currentGroup.length > 0) chunks.push(currentGroup);
+
+  await Promise.all(
+    chunks.map(async (group) => {
+      const groupTexts = group.map((idx) => String(texts[idx] || '').trim().slice(0, 1800));
+      // 1. Try Gemini JSON batch if configured on server
+      const geminiOut = await tryGeminiBatchTranslate(groupTexts, targetLang);
+      if (geminiOut) {
+        group.forEach((targetIdx, pos) => {
+          const piece = geminiOut[pos]?.trim();
+          if (piece) {
+            results[targetIdx] = piece;
+            const raw = String(texts[targetIdx] || '').trim();
+            const cacheKey = `${targetLang}:${crypto.createHash('sha1').update(raw).digest('hex')}`;
+            rememberTranslation(cacheKey, piece);
+          }
+        });
+        return;
+      }
+
+      if (group.length === 1) {
+        const idx = group[0];
+        const raw = String(texts[idx] || '').trim();
+        const translated = await fetchGoogleSingleTranslate(raw.slice(0, 2800), targetLang);
+        if (translated) {
+          results[idx] = translated;
+          const cacheKey = `${targetLang}:${crypto.createHash('sha1').update(raw).digest('hex')}`;
+          rememberTranslation(cacheKey, translated);
+        }
+        return;
+      }
+
+      // 2. Try Google GTX joined block only when not in 429 cooldown
+      if (Date.now() >= gtxRateLimitedUntil) {
+        const sepToken = '99182736';
+        const joined = group
+          .map((idx, pos) => `[${sepToken}${pos}] ${String(texts[idx] || '').replace(/\n+/g, ' ').trim()}`)
+          .join('\n');
+        const translatedBlock = await fetchGoogleSingleTranslate(joined, targetLang);
+        if (translatedBlock) {
+          const markerRegex = new RegExp(`\\[${sepToken}(\\d+)\\]\\s*`, 'g');
+          const matches = Array.from(translatedBlock.matchAll(markerRegex));
+          if (matches.length === group.length) {
+            for (let m = 0; m < matches.length; m++) {
+              const start = (matches[m].index ?? 0) + matches[m][0].length;
+              const end =
+                m + 1 < matches.length
+                  ? (matches[m + 1].index ?? translatedBlock.length)
+                  : translatedBlock.length;
+              const piece = translatedBlock.slice(start, end).trim();
+              const targetIdx = group[m];
+              if (piece) {
+                results[targetIdx] = piece;
+                const raw = String(texts[targetIdx] || '').trim();
+                const cacheKey = `${targetLang}:${crypto.createHash('sha1').update(raw).digest('hex')}`;
+                rememberTranslation(cacheKey, piece);
+              }
+            }
+            return;
+          }
+        }
+      }
+
+      // 3. Clean per-item MyMemory / GTX translation fallback
+      await Promise.all(
+        group.map(async (idx) => {
+          const raw = String(texts[idx] || '').trim();
+          const tr =
+            Date.now() < gtxRateLimitedUntil
+              ? await fetchMyMemoryTranslate(raw.slice(0, 1800), targetLang)
+              : await fetchGoogleSingleTranslate(raw.slice(0, 1800), targetLang);
+          if (tr) {
+            results[idx] = tr;
+            const cacheKey = `${targetLang}:${crypto.createHash('sha1').update(raw).digest('hex')}`;
+            rememberTranslation(cacheKey, tr);
+          }
+        })
+      );
+    })
+  );
+
+  return results;
+}
+
+const translateBatchRateMap = new Map<string, { count: number; resetAt: number }>();
+
+app.post('/api/translate/batch', async (req, res) => {
+  const clientIp = getClientIp(req);
+  const now = Date.now();
+  const entry = translateBatchRateMap.get(clientIp);
+  if (entry && now < entry.resetAt) {
+    if (entry.count >= 60) {
+      res.status(429).json({ error: 'Translation rate limit exceeded briefly.' });
+      return;
+    }
+    entry.count += 1;
+  } else {
+    translateBatchRateMap.set(clientIp, { count: 1, resetAt: now + 60_000 });
+  }
+
+  const targetLanguage = String(req.body?.targetLanguage || '').trim();
+  const rawItems = Array.isArray(req.body?.items) ? req.body.items : [];
+  if (!ALLOWED_TRANSLATE_LANGS[targetLanguage] || rawItems.length === 0) {
+    res.status(400).json({ error: 'Valid targetLanguage and non-empty items array required.' });
+    return;
+  }
+
+  const capped = rawItems.slice(0, 32).filter(
+    (item: unknown): item is { id: string; title: string; excerpt?: string; subtitle?: string } =>
+      Boolean(item && typeof item === 'object' && typeof (item as { id?: unknown }).id === 'string' && typeof (item as { title?: unknown }).title === 'string')
+  );
+  if (capped.length === 0) {
+    res.json({ targetLanguage, translations: {} });
+    return;
+  }
+
+  const flatTexts: string[] = [];
+  const mappings: Array<{ id: string; titleIdx: number; excerptIdx: number | null; subtitleIdx: number | null }> = [];
+  for (const item of capped) {
+    const titleIdx = flatTexts.length;
+    flatTexts.push(item.title.slice(0, 260));
+    let excerptIdx: number | null = null;
+    if (typeof item.excerpt === 'string' && item.excerpt.trim()) {
+      excerptIdx = flatTexts.length;
+      flatTexts.push(item.excerpt.slice(0, 420));
+    }
+    let subtitleIdx: number | null = null;
+    if (typeof item.subtitle === 'string' && item.subtitle.trim()) {
+      subtitleIdx = flatTexts.length;
+      flatTexts.push(item.subtitle.slice(0, 180));
+    }
+    mappings.push({ id: item.id, titleIdx, excerptIdx, subtitleIdx });
+  }
+
+  const translatedFlat = await translateStringsBatch(flatTexts, targetLanguage);
+  const translations: Record<string, { title: string; excerpt?: string; subtitle?: string }> = {};
+  for (const m of mappings) {
+    translations[m.id] = {
+      title: translatedFlat[m.titleIdx] || flatTexts[m.titleIdx],
+      ...(m.excerptIdx !== null ? { excerpt: translatedFlat[m.excerptIdx] || flatTexts[m.excerptIdx] } : {}),
+      ...(m.subtitleIdx !== null ? { subtitle: translatedFlat[m.subtitleIdx] || flatTexts[m.subtitleIdx] } : {}),
+    };
+  }
+
+  res.json({ targetLanguage, translations });
+});
+
+// Server-side Multilingual Translation (Gemini + Automatic Live Translation Fallback)
+app.post('/api/ai/translate', async (req, res) => {
+  const { title, subtitle, excerpt, content, targetLanguage } = req.body ?? {};
+  const targetLang = String(targetLanguage || '').trim();
+  const langName = ALLOWED_TRANSLATE_LANGS[targetLang];
+  if (!langName || typeof title !== 'string' || typeof content !== 'string') {
+    res.status(400).json({ error: 'Valid targetLanguage and article fields are required.' });
+    return;
+  }
+
+  const cleanSubtitle = typeof subtitle === 'string' ? subtitle.trim().slice(0, 220) : '';
+  const ai = createGeminiClient();
+  if (ai) {
+    try {
+      const response = await ai.models.generateContent({
+        model: 'gemini-4-hydrogen',
+        contents: `Translate this journalistic dispatch into natural, publication-grade ${langName}.\n\nTitle: ${title.slice(0, 220)}\n${cleanSubtitle ? `Subtitle: ${cleanSubtitle}\n` : ''}Excerpt: ${String(excerpt || '').slice(0, 600)}\nContent: ${content.slice(0, 6000)}`,
+        config: {
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              title: { type: Type.STRING },
+              subtitle: { type: Type.STRING },
+              excerpt: { type: Type.STRING },
+              content: { type: Type.STRING },
+            },
+          },
+        },
+      });
+      const parsed = JSON.parse((response.text ?? '{}').trim()) as {
+        title?: string;
+        subtitle?: string;
+        excerpt?: string;
+        content?: string;
+      };
+      if (parsed.title && parsed.content) {
+        res.json(parsed);
+        return;
+      }
+    } catch {
+      // Fall through cleanly to reliable live translation engine
+    }
+  }
+
+  try {
+    const paragraphs = content
+      .slice(0, 7500)
+      .split(/\n{2,}/)
+      .map((p) => p.trim())
+      .filter(Boolean);
+    const hasSubtitle = cleanSubtitle.length > 0;
+    const allSegments = [
+      title.slice(0, 260),
+      ...(hasSubtitle ? [cleanSubtitle] : []),
+      String(excerpt || '').slice(0, 600),
+      ...paragraphs,
+    ];
+    const translated = await translateStringsBatch(allSegments, targetLang);
+    const excerptIdx = hasSubtitle ? 2 : 1;
+    res.json({
+      title: translated[0] || title,
+      ...(hasSubtitle ? { subtitle: translated[1] || cleanSubtitle } : {}),
+      excerpt: translated[excerptIdx] || String(excerpt || ''),
+      content: translated.slice(excerptIdx + 1).join('\n\n') || content,
+    });
   } catch (err) {
-    console.error('AI translation failed:', err);
+    console.error('Translation failed:', err);
     res.status(502).json({ error: 'Unable to translate article right now.' });
   }
 });

@@ -33,6 +33,7 @@ import {
 } from '../lib/firebase';
 import {
   CATEGORIES,
+  CATEGORY_I18N,
   DEFAULT_CMS_PAGES,
   DEFAULT_HOMEPAGE_SECTIONS,
   DEFAULT_MANAGED_CATEGORIES,
@@ -42,6 +43,7 @@ import {
   DEFAULT_SITE_SETTINGS,
   I18N_DICT,
   LOCAL_EDITORIAL_MEDIA,
+  NAV_LABEL_I18N,
   NEWS_BUREAUS,
 } from '../data/seedArticles';
 import {
@@ -223,6 +225,15 @@ interface NewspaperContextValue {
   setLanguage: (lang: LanguageCode) => void;
   isRtl: boolean;
   t: (typeof I18N_DICT)['en'];
+  tCat: (cat: string) => string;
+  tNav: (label: string) => string;
+  tSectionTitle: (sec: HomepageSection) => string;
+  translatingBatch: boolean;
+  translateArticlesBatch: (
+    items: Article[],
+    targetLang?: LanguageCode
+  ) => Promise<Record<string, { title: string; excerpt?: string; subtitle?: string }>>;
+  getTranslatedArticleFields: (article: Article) => Article;
 
   notifications: NotificationItem[];
   unreadCount: number;
@@ -803,12 +814,21 @@ export function NewspaperProvider({ children }: { children: React.ReactNode }) {
   });
   const [language, setLanguageState] = useState<LanguageCode>(() => {
     try {
-      const saved = (localStorage.getItem('iconpostbd_lang') || localStorage.getItem('binduz_lang')) as LanguageCode;
-      return saved && I18N_DICT[saved] ? saved : 'en';
+      const explicit = localStorage.getItem('iconpostbd_lang_explicit') as LanguageCode | null;
+      if (explicit && I18N_DICT[explicit]) return explicit;
+      return 'bn';
     } catch {
-      return 'en';
+      return 'bn';
     }
   });
+  const [articleTranslations, setArticleTranslations] = useState<
+    Record<string, { title: string; excerpt?: string; subtitle?: string }>
+  >({});
+  const articleTranslationsRef = useRef<
+    Record<string, { title: string; excerpt?: string; subtitle?: string }>
+  >({});
+  const inFlightTranslateKeysRef = useRef<Set<string>>(new Set());
+  const [translatingBatch, setTranslatingBatch] = useState(false);
 
   const [selectedBureauId, setSelectedBureauId] = useState<string>(NEWS_BUREAUS[0].id);
   const [activeBureauFilterId, setActiveBureauFilterId] = useState<string | null>(null);
@@ -832,20 +852,70 @@ export function NewspaperProvider({ children }: { children: React.ReactNode }) {
     }, 4500);
   }, []);
 
-  // Helper to obtain authorization header from Admin Passcode token, Staff token, or Firebase ID token
+  const exchangeFirebaseSession = useCallback(async (forceRefresh = false): Promise<string | null> => {
+    const fbUser = auth.currentUser;
+    if (!fbUser) return null;
+    try {
+      const idTok = await fbUser.getIdToken(forceRefresh);
+      if (!idTok) return null;
+      const resp = await fetch('/api/auth/firebase-exchange', {
+        method: 'POST',
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Requested-With': 'iconpostbd-cms',
+          'X-Firebase-Id-Token': idTok,
+        },
+        body: JSON.stringify({ idToken: idTok }),
+      });
+      const parsed = await safeReadJsonResponse<{
+        authenticated?: boolean;
+        mode?: 'admin' | 'staff';
+        token?: string | null;
+        username?: string;
+        role?: RoleName;
+        account?: StaffAccount;
+      }>(resp);
+      if (!parsed.ok || !parsed.isJson || !parsed.data?.authenticated || !parsed.data.token) {
+        return null;
+      }
+      if (parsed.data.mode === 'admin') {
+        setStaffToken(null);
+        setStaffProfile(null);
+        setAdminToken(parsed.data.token);
+        if (parsed.data.username) setAdminUsername(parsed.data.username);
+        setActualRole('Super Admin');
+      } else if (parsed.data.mode === 'staff') {
+        setAdminToken(null);
+        setAdminUsername(null);
+        setStaffToken(parsed.data.token);
+        if (parsed.data.account) setStaffProfile(parsed.data.account);
+        setActualRole(parsed.data.role || parsed.data.account?.role || 'Writer');
+      }
+      return parsed.data.token;
+    } catch {
+      return null;
+    }
+  }, []);
+
+  // Helper to obtain authorization header from Admin Passcode token, Staff token, AND Firebase ID token
   const getAuthHeader = useCallback(
     async (forceRefresh = false): Promise<Record<string, string>> => {
       const bearer = adminToken || staffToken;
+      const fbTok = auth.currentUser
+        ? await auth.currentUser.getIdToken(forceRefresh).catch(() => '')
+        : '';
       if (bearer) {
         return {
           Authorization: `Bearer ${bearer}`,
+          ...(fbTok ? { 'X-Firebase-Id-Token': fbTok } : {}),
           'X-Requested-With': 'iconpostbd-cms',
         };
       }
-      if (auth.currentUser) {
-        const idTok = await auth.currentUser.getIdToken(forceRefresh);
+      if (fbTok) {
         return {
-          Authorization: `Bearer ${idTok}`,
+          Authorization: `Bearer ${fbTok}`,
+          'X-Firebase-Id-Token': fbTok,
           'X-Requested-With': 'iconpostbd-cms',
         };
       }
@@ -1039,8 +1109,7 @@ export function NewspaperProvider({ children }: { children: React.ReactNode }) {
       setSiteSettings(nextSet);
       try {
         if (
-          !localStorage.getItem('iconpostbd_lang') &&
-          !localStorage.getItem('binduz_lang') &&
+          !localStorage.getItem('iconpostbd_lang_explicit') &&
           nextSet.defaultLanguage &&
           I18N_DICT[nextSet.defaultLanguage]
         ) {
@@ -1113,12 +1182,9 @@ export function NewspaperProvider({ children }: { children: React.ReactNode }) {
     async (action: string, payload: unknown) => {
       let headers = await getAuthHeader();
       if (!headers.Authorization) {
-        const cookieToken = await restoreSessionFromCookie();
-        if (cookieToken) {
-          headers = { Authorization: `Bearer ${cookieToken}`, 'X-Requested-With': 'iconpostbd-cms' };
-        } else if (auth.currentUser) {
-          headers = await getAuthHeader(true);
-        }
+        await restoreSessionFromCookie();
+        if (auth.currentUser) await exchangeFirebaseSession(false);
+        headers = await getAuthHeader(true);
       }
       if (!headers.Authorization) {
         throw new Error('Authorized staff or admin session required. Please sign in again via /deep/touch/mock.');
@@ -1134,8 +1200,14 @@ export function NewspaperProvider({ children }: { children: React.ReactNode }) {
       let resp = await sendMutate(headers);
       if (resp.status === 401) {
         const cookieToken = await restoreSessionFromCookie();
-        if (cookieToken) {
-          headers = { Authorization: `Bearer ${cookieToken}`, 'X-Requested-With': 'iconpostbd-cms' };
+        const fbSessionToken = !cookieToken && auth.currentUser ? await exchangeFirebaseSession(true) : null;
+        if (cookieToken || fbSessionToken) {
+          const fbTok = auth.currentUser ? await auth.currentUser.getIdToken(false).catch(() => '') : '';
+          headers = {
+            Authorization: `Bearer ${cookieToken || fbSessionToken}`,
+            ...(fbTok ? { 'X-Firebase-Id-Token': fbTok } : {}),
+            'X-Requested-With': 'iconpostbd-cms',
+          };
           resp = await sendMutate(headers);
         } else if (auth.currentUser) {
           headers = await getAuthHeader(true);
@@ -1157,19 +1229,31 @@ export function NewspaperProvider({ children }: { children: React.ReactNode }) {
       if (parsed.data?.store) syncServerStoreIntoState(parsed.data.store);
       return true;
     },
-    [getAuthHeader, restoreSessionFromCookie, syncServerStoreIntoState]
+    [getAuthHeader, restoreSessionFromCookie, exchangeFirebaseSession, syncServerStoreIntoState]
   );
 
   // Live Theme CSS Variables & Dynamic Head Metadata / Favicon / Icon / Canonical Domain Sync
   useEffect(() => {
+    const rootStyle = document.documentElement.style;
     document.documentElement.classList.toggle('dark', darkMode);
-    document.documentElement.style.setProperty('--brand-primary', siteSettings.primaryColor || '#E1262D');
-    document.documentElement.style.setProperty('--brand-secondary', siteSettings.secondaryColor || '#0D47FF');
+    rootStyle.setProperty('--brand-primary', siteSettings.primaryColor || '#E1262D');
+    rootStyle.setProperty('--brand-secondary', siteSettings.secondaryColor || '#0D47FF');
+    if (siteSettings.headerBgColor) rootStyle.setProperty('--site-header-bg', siteSettings.headerBgColor);
+    else rootStyle.removeProperty('--site-header-bg');
+    if (siteSettings.headerTextColor) rootStyle.setProperty('--site-header-text', siteSettings.headerTextColor);
+    else rootStyle.removeProperty('--site-header-text');
+    rootStyle.setProperty('--site-breaking-bg', siteSettings.breakingBgColor || '#111111');
+    rootStyle.setProperty('--site-breaking-text', siteSettings.breakingTextColor || '#FFFFFF');
+    rootStyle.setProperty('--site-page-bg', siteSettings.pageBgColor || '#FDFBF7');
+    rootStyle.setProperty('--site-card-bg', siteSettings.cardBgColor || '#FFFFFF');
+    rootStyle.setProperty('--site-text', siteSettings.textColor || '#171717');
+    rootStyle.setProperty('--site-footer-bg', siteSettings.footerBgColor || '#0B0F17');
+    rootStyle.setProperty('--site-footer-text', siteSettings.footerTextColor || '#D4D4D8');
     if (siteSettings.displayFont) {
-      document.documentElement.style.setProperty('--font-display', `'${siteSettings.displayFont}', Georgia, serif`);
+      rootStyle.setProperty('--font-display', `'${siteSettings.displayFont}', Georgia, serif`);
     }
     if (siteSettings.bodyFont) {
-      document.documentElement.style.setProperty('--font-sans', `'${siteSettings.bodyFont}', system-ui, sans-serif`);
+      rootStyle.setProperty('--font-sans', `'${siteSettings.bodyFont}', system-ui, sans-serif`);
     }
 
     const safeAsset = (raw?: string): string => {
@@ -1352,6 +1436,7 @@ export function NewspaperProvider({ children }: { children: React.ReactNode }) {
     (lang: LanguageCode) => {
       setLanguageState(lang);
       try {
+        localStorage.setItem('iconpostbd_lang_explicit', lang);
         localStorage.setItem('iconpostbd_lang', lang);
       } catch {
         // ignore
@@ -1653,11 +1738,14 @@ export function NewspaperProvider({ children }: { children: React.ReactNode }) {
       if (!adminToken && !staffProfile) {
         setActualRole(resolvedRole);
       }
+      if (!adminToken && !staffToken && (isSuperAdminEmail || (resolvedRole !== 'Guest' && resolvedRole !== 'Registered User'))) {
+        void exchangeFirebaseSession(false);
+      }
       setAuthReady(true);
     });
 
     return () => unsub();
-  }, [language, adminToken, staffToken, staffProfile]);
+  }, [language, adminToken, staffToken, staffProfile, exchangeFirebaseSession]);
 
   const isBootstrappedSuperAdmin = Boolean(user?.email === SUPER_ADMIN_EMAIL && user?.emailVerified);
   const effectiveRole: RoleName = adminToken
@@ -2113,7 +2201,107 @@ export function NewspaperProvider({ children }: { children: React.ReactNode }) {
     });
   }, [liveWireArticles, serverArticles, remoteArticles, myDraftArticles]);
 
-  const publishedArticles = useMemo(() => {
+  const inferArticleLang = useCallback((a: Pick<Article, 'title' | 'excerpt' | 'language'>): LanguageCode => {
+    const sample = `${a.title || ''} ${a.excerpt || ''}`;
+    if (/[\u0980-\u09FF]/.test(sample)) return 'bn';
+    if (/[\u0600-\u06FF]/.test(sample)) return 'ar';
+    if (/[\u0900-\u097F]/.test(sample)) return 'hi';
+    if (/[\u3040-\u30FF\u4E00-\u9FAF]/.test(sample)) return 'ja';
+    return (a.language as LanguageCode) || 'en';
+  }, []);
+
+  const translateArticlesBatch = useCallback(
+    async (
+      items: Article[],
+      targetLang?: LanguageCode
+    ): Promise<Record<string, { title: string; excerpt?: string; subtitle?: string }>> => {
+      const lang = targetLang || language;
+      const result: Record<string, { title: string; excerpt?: string; subtitle?: string }> = {};
+      const pending: Article[] = [];
+
+      items.forEach((item) => {
+        if (!item?.id || !item?.title) return;
+        const srcLang = inferArticleLang(item);
+        if (srcLang === lang) return;
+        const cacheKey = `${lang}::${item.id}`;
+        const cached = articleTranslationsRef.current[cacheKey];
+        if (cached) {
+          result[item.id] = cached;
+        } else if (!inFlightTranslateKeysRef.current.has(cacheKey)) {
+          pending.push(item);
+        }
+      });
+
+      if (pending.length === 0) return result;
+
+      pending.forEach((p) => inFlightTranslateKeysRef.current.add(`${lang}::${p.id}`));
+      setTranslatingBatch(true);
+
+      try {
+        for (let i = 0; i < pending.length; i += 28) {
+          const slice = pending.slice(i, i + 28);
+          try {
+            const resp = await fetch('/api/translate/batch', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                targetLanguage: lang,
+                items: slice.map((a) => ({
+                  id: a.id,
+                  title: a.title,
+                  excerpt: a.excerpt || '',
+                  subtitle: a.subtitle || '',
+                })),
+              }),
+            });
+            const parsed = await safeReadJsonResponse<{
+              translations?: Record<string, { title: string; excerpt?: string; subtitle?: string }>;
+            }>(resp);
+            if (parsed.ok && parsed.isJson && parsed.data?.translations) {
+              const incoming = parsed.data.translations;
+              const additions: Record<string, { title: string; excerpt?: string; subtitle?: string }> = {};
+              Object.entries(incoming).forEach(([id, val]) => {
+                if (val && typeof val.title === 'string' && val.title.trim()) {
+                  additions[`${lang}::${id}`] = val;
+                  result[id] = val;
+                }
+              });
+              if (Object.keys(additions).length > 0) {
+                articleTranslationsRef.current = { ...articleTranslationsRef.current, ...additions };
+                setArticleTranslations((prev) => ({ ...prev, ...additions }));
+              }
+            }
+          } catch {
+            // keep remaining slices resilient
+          }
+        }
+      } finally {
+        pending.forEach((p) => inFlightTranslateKeysRef.current.delete(`${lang}::${p.id}`));
+        setTranslatingBatch(false);
+      }
+
+      return result;
+    },
+    [language, inferArticleLang]
+  );
+
+  const getTranslatedArticleFields = useCallback(
+    (art: Article): Article => {
+      const srcLang = inferArticleLang(art);
+      if (srcLang === language) return art;
+      const tr = articleTranslations[`${language}::${art.id}`];
+      if (!tr) return art;
+      return {
+        ...art,
+        title: tr.title || art.title,
+        excerpt: tr.excerpt || art.excerpt,
+        subtitle: tr.subtitle || art.subtitle,
+      };
+    },
+    [language, inferArticleLang, articleTranslations]
+  );
+
+  const basePublishedArticles = useMemo(() => {
     const now = Date.now();
     const weights = siteSettings.seoSettings?.rankingWeights || {
       breakingBoost: 45,
@@ -2154,6 +2342,23 @@ export function NewspaperProvider({ children }: { children: React.ReactNode }) {
       })
       .sort((a, b) => scoreArticle(b) - scoreArticle(a));
   }, [articles, siteSettings.seoSettings?.rankingWeights, isStaffAuthenticated, user]);
+
+  useEffect(() => {
+    if (basePublishedArticles.length === 0) return;
+    const priorityBatch = basePublishedArticles
+      .filter((a) => inferArticleLang(a) !== language && !articleTranslationsRef.current[`${language}::${a.id}`])
+      .slice(0, 64);
+    if (priorityBatch.length === 0) return;
+    const timer = setTimeout(() => {
+      void translateArticlesBatch(priorityBatch, language);
+    }, 120);
+    return () => clearTimeout(timer);
+  }, [basePublishedArticles, language, inferArticleLang, translateArticlesBatch]);
+
+  const publishedArticles = useMemo(
+    () => basePublishedArticles.map((a) => getTranslatedArticleFields(a)),
+    [basePublishedArticles, getTranslatedArticleFields]
+  );
 
   const pages = useMemo(() => {
     const map = new globalThis.Map<string, CmsPage>();
@@ -2369,6 +2574,9 @@ export function NewspaperProvider({ children }: { children: React.ReactNode }) {
       provider.setCustomParameters({ prompt: 'select_account' });
       const cred = await signInWithPopup(auth, provider);
       const email = cred.user?.email || '';
+      if (cred.user) {
+        await exchangeFirebaseSession(true);
+      }
       if (email === SUPER_ADMIN_EMAIL && cred.user?.emailVerified) {
         setActualRole('Super Admin');
         pushToast('Super Admin Authenticated', `Signed in as ${email}.`);
@@ -2388,7 +2596,7 @@ export function NewspaperProvider({ children }: { children: React.ReactNode }) {
       }
       return { ok: false, error: rawMsg || 'Google sign-in was cancelled or blocked.' };
     }
-  }, [pushToast]);
+  }, [pushToast, exchangeFirebaseSession]);
 
   const changeStaffPassword = useCallback(
     async (currentPassword: string, newPassword: string) => {
@@ -3424,6 +3632,8 @@ export function NewspaperProvider({ children }: { children: React.ReactNode }) {
           await setDoc(doc(db, 'settings', 'global'), {
             siteName: clampString(merged.siteName, 80, 'iconpostbd'),
             tagline: clampString(merged.tagline || '', 180),
+            frontSlogan: clampString(merged.frontSlogan || '', 220),
+            breakingLabelText: clampString(merged.breakingLabelText || '', 60),
             brandMarkText: clampString(merged.brandMarkText || 'i', 4),
             siteIconUrl: clampString(merged.siteIconUrl || '', 600),
             faviconUrl: clampString(merged.faviconUrl || '', 600),
@@ -3436,7 +3646,14 @@ export function NewspaperProvider({ children }: { children: React.ReactNode }) {
             primaryColor: clampString(merged.primaryColor || '#E1262D', 24),
             secondaryColor: clampString(merged.secondaryColor || '#0D47FF', 24),
             headerBgColor: clampString(merged.headerBgColor || '', 24),
+            headerTextColor: clampString(merged.headerTextColor || '', 24),
+            breakingBgColor: clampString(merged.breakingBgColor || '', 24),
+            breakingTextColor: clampString(merged.breakingTextColor || '#FFFFFF', 24),
+            pageBgColor: clampString(merged.pageBgColor || '#FDFBF7', 24),
+            cardBgColor: clampString(merged.cardBgColor || '#FFFFFF', 24),
+            textColor: clampString(merged.textColor || '#171717', 24),
             footerBgColor: clampString(merged.footerBgColor || '#0B0F17', 24),
+            footerTextColor: clampString(merged.footerTextColor || '#D4D4D8', 24),
             displayFont: clampString(merged.displayFont || 'Playfair Display', 60),
             bodyFont: clampString(merged.bodyFont || 'Plus Jakarta Sans', 60),
             showBreakingBar: Boolean(merged.showBreakingBar ?? true),
@@ -3760,12 +3977,11 @@ export function NewspaperProvider({ children }: { children: React.ReactNode }) {
       lastUploadErrorRef.current = null;
       let headers = await getAuthHeader();
       if (!headers.Authorization) {
-        const cookieToken = await restoreSessionFromCookie();
-        if (cookieToken) {
-          headers = { Authorization: `Bearer ${cookieToken}`, 'X-Requested-With': 'iconpostbd-cms' };
-        } else if (auth.currentUser) {
-          headers = await getAuthHeader(true);
+        await restoreSessionFromCookie();
+        if (auth.currentUser) {
+          await exchangeFirebaseSession(false);
         }
+        headers = await getAuthHeader(true);
       }
       if (!headers.Authorization && !isStaffAuthenticated) {
         const msg = 'Please sign in as an Administrator or authorized Staff member to upload files.';
@@ -3814,7 +4030,7 @@ export function NewspaperProvider({ children }: { children: React.ReactNode }) {
         });
       };
 
-      const preferJson = preparedFile.size <= 2.5 * 1024 * 1024;
+      const preferJson = preparedFile.size <= 900 * 1024;
       const sendPreferred = (hdrs: Record<string, string>) =>
         preferJson ? sendJsonBase64Upload(hdrs) : sendBinaryUpload(hdrs);
 
@@ -3823,8 +4039,15 @@ export function NewspaperProvider({ children }: { children: React.ReactNode }) {
 
         if (resp.status === 401) {
           const cookieTok = await restoreSessionFromCookie();
-          if (cookieTok) {
-            headers = { Authorization: `Bearer ${cookieTok}`, 'X-Requested-With': 'iconpostbd-cms' };
+          const fbSessionTok = !cookieTok && auth.currentUser ? await exchangeFirebaseSession(true) : null;
+          const nextBearer = cookieTok || fbSessionTok;
+          if (nextBearer) {
+            const fbTok = auth.currentUser ? await auth.currentUser.getIdToken(false).catch(() => '') : '';
+            headers = {
+              Authorization: `Bearer ${nextBearer}`,
+              ...(fbTok ? { 'X-Firebase-Id-Token': fbTok } : {}),
+              'X-Requested-With': 'iconpostbd-cms',
+            };
             resp = await sendPreferred(headers);
           } else if (auth.currentUser) {
             headers = await getAuthHeader(true);
@@ -3894,6 +4117,7 @@ export function NewspaperProvider({ children }: { children: React.ReactNode }) {
       isStaffAuthenticated,
       getAuthHeader,
       restoreSessionFromCookie,
+      exchangeFirebaseSession,
       syncServerStoreIntoState,
       pushToast,
     ]
@@ -4581,7 +4805,63 @@ export function NewspaperProvider({ children }: { children: React.ReactNode }) {
     [notifications]
   );
 
-  const t = I18N_DICT[language] || I18N_DICT.en;
+  const t = I18N_DICT[language] || I18N_DICT.bn;
+
+  const tCat = useCallback(
+    (cat: string): string => {
+      if (!cat) return '';
+      return CATEGORY_I18N[cat]?.[language] || cat;
+    },
+    [language]
+  );
+
+  const tNav = useCallback(
+    (label: string): string => {
+      if (!label) return '';
+      const trimmed = label.trim();
+      return NAV_LABEL_I18N[trimmed]?.[language] || label;
+    },
+    [language]
+  );
+
+  const tSectionTitle = useCallback(
+    (sec: HomepageSection): string => {
+      const raw = (sec.title || '').trim();
+      switch (sec.sectionType) {
+        case 'live_news':
+          return /^(live news|লাইভ সংবাদ)$/i.test(raw) ? t.liveNews : raw || t.liveNews;
+        case 'global_newspapers':
+          return /^(global newspapers.*|বিশ্বের সংবাদপত্র.*)$/i.test(raw)
+            ? t.globalNewspapers
+            : raw || t.globalNewspapers;
+        case 'markets_commodities_pulse':
+          return /^(markets\s*&\s*commodities|শেয়ার বাজার.*)$/i.test(raw)
+            ? t.marketsCommodities
+            : raw || t.marketsCommodities;
+        case 'video_news':
+          return /^(video news|ভিডিও সংবাদ)$/i.test(raw) ? t.videoNews : raw || t.videoNews;
+        case 'audio_news':
+          return /^(audio news|অডিও সংবাদ)$/i.test(raw) ? t.audioNews : raw || t.audioNews;
+        case 'latest_news':
+          return /^(latest news|সর্বশেষ সংবাদ)$/i.test(raw) ? t.latestNews : raw || t.latestNews;
+        case 'editors_picks':
+          return /^(editor[’']?s picks|সম্পাদকের পছন্দ)$/i.test(raw)
+            ? t.editorsPicks
+            : raw || t.editorsPicks;
+        case 'most_read':
+          return /^(most read|সর্বাধিক পঠিত)$/i.test(raw) ? t.mostRead : raw || t.mostRead;
+        case 'sports_arena':
+          return /^(sports desk|sports arena|খেলাধুলা ডেস্ক)$/i.test(raw) ? t.sportsDesk : raw || t.sportsDesk;
+        case 'trending_now':
+          return /^(trending now|এখনকার ট্রেন্ডিং)$/i.test(raw) ? t.trending : raw || t.trending;
+        case 'breaking_news':
+          return /^(breaking news|ব্রেকিং নিউজ)$/i.test(raw) ? t.breakingLabel : raw || t.breakingLabel;
+        default:
+          return raw;
+      }
+    },
+    [t]
+  );
 
   const value: NewspaperContextValue = {
     user,
@@ -4679,6 +4959,12 @@ export function NewspaperProvider({ children }: { children: React.ReactNode }) {
     setLanguage,
     isRtl,
     t,
+    tCat,
+    tNav,
+    tSectionTitle,
+    translatingBatch,
+    translateArticlesBatch,
+    getTranslatedArticleFields,
     notifications,
     unreadCount,
     markAllNotificationsRead,

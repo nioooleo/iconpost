@@ -73,10 +73,15 @@ export function LiveNewsSection({
     refreshLiveNews,
     openArticle,
     siteSettings,
+    t,
+    tCat,
+    tSectionTitle,
   } = useNewspaper();
 
   const [wireFilter, setWireFilter] = useState<WireFilterId>('all');
   const primaryColor = siteSettings.primaryColor || '#E1262D';
+  const secondaryColor = siteSettings.secondaryColor || '#0D47FF';
+  const localizedTitle = tSectionTitle(section);
 
   const filteredLive = useMemo(() => {
     const basePool =
@@ -112,18 +117,18 @@ export function LiveNewsSection({
               <Radio className="w-4 h-4" />
             </span>
             <h2 className="font-display text-2xl font-bold text-neutral-900 dark:text-white tracking-tight">
-              {section.title || 'Live News'}
+              {localizedTitle}
             </h2>
           </div>
 
           <button
             type="button"
             onClick={() => void refreshLiveNews(true)}
-            aria-label="Refresh live news"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-800 dark:text-neutral-200 hover:border-[#E1262D] text-xs font-semibold transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+            aria-label={t.refresh}
+            className="site-card-surface inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-800 dark:text-neutral-200 hover:border-[#E1262D] text-xs font-semibold transition-colors cursor-pointer shrink-0 whitespace-nowrap"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${liveNewsLoading ? 'animate-spin text-[#E1262D]' : ''}`} />
-            <span>{liveNewsLoading ? 'Updating' : 'Refresh'}</span>
+            <span>{liveNewsLoading ? t.updating : t.refresh}</span>
           </button>
         </div>
 
@@ -131,6 +136,12 @@ export function LiveNewsSection({
         <div className="flex items-center gap-5 overflow-x-auto no-scrollbar pb-0.5 border-b border-neutral-100 dark:border-neutral-800/80 text-xs font-semibold">
           {WIRE_FILTERS.map((tab) => {
             const active = wireFilter === tab.id;
+            const tabLabel =
+              tab.id === 'all'
+                ? t.allPlatforms
+                : tab.id === 'national'
+                  ? t.nationalPressTv
+                  : tab.label;
             return (
               <button
                 key={tab.id}
@@ -143,7 +154,7 @@ export function LiveNewsSection({
                     : 'text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white'
                 }`}
               >
-                {tab.label}
+                {tabLabel}
                 {active && (
                   <span
                     style={{ backgroundColor: primaryColor }}
@@ -169,9 +180,10 @@ export function LiveNewsSection({
               <button
                 type="button"
                 onClick={() => setWireFilter('all')}
-                className="inline-flex items-center px-3.5 py-1.5 rounded bg-[#E1262D] text-white text-xs font-bold cursor-pointer hover:opacity-90"
+                style={{ backgroundColor: primaryColor }}
+                className="inline-flex items-center px-3.5 py-1.5 rounded text-white text-xs font-bold cursor-pointer hover:opacity-90"
               >
-                Show All Platforms
+                {t.allPlatforms}
               </button>
             )}
           </div>
@@ -217,7 +229,7 @@ export function LiveNewsSection({
 
                 <div className="relative z-10 p-5 sm:p-6 space-y-2.5">
                   <div className="text-[11px] font-mono text-sky-300 uppercase font-bold">
-                    {leadDispatch.category} · {leadDispatch.locationName || 'Global Wire'}
+                    {tCat(leadDispatch.category)} · {leadDispatch.locationName || 'Global Wire'}
                   </div>
                   <button
                     type="button"
@@ -237,7 +249,7 @@ export function LiveNewsSection({
                       onClick={() => openArticle(leadDispatch)}
                       className="inline-flex items-center gap-1 font-bold text-white hover:text-[#E1262D] transition-colors cursor-pointer"
                     >
-                      <span>Open Full Coverage</span>
+                      <span>{t.readFullDispatch}</span>
                       <ArrowUpRight className="w-3.5 h-3.5" />
                     </button>
                     {leadDispatch.sourceUrl && (
@@ -247,7 +259,7 @@ export function LiveNewsSection({
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-1 text-neutral-300 hover:text-white transition-colors"
                       >
-                        <span>Original Dispatch</span>
+                        <span>{t.openOriginalDispatch}</span>
                         <ExternalLink className="w-3 h-3" />
                       </a>
                     )}
@@ -260,7 +272,7 @@ export function LiveNewsSection({
                   {subSpotlight.map((sub, idx) => (
                     <article
                       key={`live-sub-${sub.id}-${idx}`}
-                      className="rounded-lg overflow-hidden bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 hover:border-[#E1262D] transition-colors flex flex-col group"
+                      className="site-card-surface rounded-lg overflow-hidden bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 hover:border-[#E1262D] transition-colors flex flex-col group"
                     >
                       <button
                         type="button"
@@ -284,8 +296,8 @@ export function LiveNewsSection({
                       </button>
                       <div className="p-4 flex-1 flex flex-col justify-between">
                         <div>
-                          <div className="text-[10px] font-mono uppercase text-[#E1262D] font-bold">
-                            {sub.category}
+                          <div style={{ color: primaryColor }} className="text-[10px] font-mono uppercase font-bold">
+                            {tCat(sub.category)}
                           </div>
                           <button
                             type="button"
@@ -305,7 +317,7 @@ export function LiveNewsSection({
             </div>
 
             {/* Right 5 Columns: Latest Dispatches Feed */}
-            <aside className="lg:col-span-5 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-white border border-neutral-200 dark:border-neutral-800 rounded-lg overflow-hidden flex flex-col shadow-sm">
+            <aside className="site-card-surface lg:col-span-5 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-white border border-neutral-200 dark:border-neutral-800 rounded-lg overflow-hidden flex flex-col shadow-sm">
               <div
                 style={{ backgroundColor: primaryColor }}
                 className="h-[3px] w-full shrink-0"
@@ -313,7 +325,7 @@ export function LiveNewsSection({
               <div className="px-5 py-3.5 border-b border-neutral-200 dark:border-neutral-800 flex items-center gap-2 bg-neutral-50/70 dark:bg-neutral-950/50">
                 <Radio style={{ color: primaryColor }} className="w-4 h-4 shrink-0" />
                 <h3 className="font-display text-base font-bold text-neutral-900 dark:text-white tracking-tight truncate">
-                  Latest Dispatches
+                  {t.latestNews}
                 </h3>
               </div>
 
@@ -339,8 +351,8 @@ export function LiveNewsSection({
 
                     <div className="min-w-0 flex-1 space-y-1">
                       <div className="flex items-center justify-between gap-2 font-mono text-[10px]">
-                        <span className="truncate font-bold text-[#0D47FF] dark:text-sky-400 uppercase tracking-wider">
-                          {item.sourceName || item.authorName} · {item.category}
+                        <span style={{ color: secondaryColor }} className="truncate font-bold dark:text-sky-400 uppercase tracking-wider">
+                          {item.sourceName || item.authorName} · {tCat(item.category)}
                         </span>
                         <ArrowUpRight className="w-3.5 h-3.5 text-neutral-400 group-hover:text-[#E1262D] shrink-0 transition-colors" />
                       </div>

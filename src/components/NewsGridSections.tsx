@@ -87,6 +87,8 @@ export function NewsGridSections() {
     permissions,
     siteSettings,
     t,
+    tCat,
+    tSectionTitle,
   } = useNewspaper();
 
   const [latestTab, setLatestTab] = useState<'All' | CategoryName>('All');
@@ -303,16 +305,16 @@ export function NewsGridSections() {
               {activeBureau ? (
                 <>
                   <MapPin className="w-5 h-5 text-[#E1262D] shrink-0" />
-                  <span>{activeBureau.city} Bureau Dispatches</span>
+                  <span>{activeBureau.city}</span>
                 </>
               ) : selectedCategory !== 'All' ? (
-                `${selectedCategory} Desk`
+                tCat(selectedCategory)
               ) : selectedTopic !== 'All' ? (
-                `${selectedTopic} Topic`
+                selectedTopic
               ) : selectedTag !== 'All' ? (
-                `${selectedTag} Collection`
+                selectedTag
               ) : (
-                'Search Dispatches'
+                t.searchPlaceholder
               )}
             </h2>
             <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1">
@@ -349,7 +351,7 @@ export function NewsGridSections() {
             {searchFiltered.map((article, idx) => (
               <article
                 key={`search-${article.id}-${idx}`}
-                className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-md overflow-hidden flex flex-col group"
+                className="site-card-surface bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-md overflow-hidden flex flex-col group"
               >
                 <button
                   type="button"
@@ -367,7 +369,7 @@ export function NewsGridSections() {
                 <div className="p-5 flex-1 flex flex-col">
                   <div className="text-[11px] font-mono text-neutral-500 dark:text-neutral-400">
                     <span style={{ color: primaryColor }} className="font-bold uppercase">
-                      {article.category}
+                      {tCat(article.category)}
                     </span>{' '}
                     {article.pdfUrl ? '· PDF ' : ''}
                     · {article.displayDate}
@@ -446,7 +448,7 @@ export function NewsGridSections() {
               <div className="flex items-center gap-3 mb-5">
                 <Zap style={{ color: primaryColor }} className="w-5 h-5 shrink-0" />
                 <h2 className="font-display text-2xl font-bold text-neutral-900 dark:text-white whitespace-nowrap">
-                  {sec.title}
+                  {/^(breaking news|ব্রেকিং নিউজ)$/i.test(sec.title || '') ? t.breakingLabel : tSectionTitle(sec)}
                 </h2>
                 <span className="h-[2px] flex-1 bg-gradient-to-r from-[#E1262D] via-[#E1262D]/30 to-transparent" />
               </div>
@@ -456,11 +458,11 @@ export function NewsGridSections() {
                     key={`brk-${art.id}-${idx}`}
                     type="button"
                     onClick={() => openArticle(art)}
-                    className="text-left p-4 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-md hover:border-[#E1262D] transition-colors group cursor-pointer"
+                    className="site-card-surface text-left p-4 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-md hover:border-[#E1262D] transition-colors group cursor-pointer"
                   >
                     <div className="text-[11px] font-mono text-neutral-500">
                       <span style={{ color: primaryColor }} className="font-bold uppercase">
-                        {art.category}
+                        {tCat(art.category)}
                       </span>{' '}
                       {sec.showDate !== false ? `· ${art.displayDate}` : ''}
                     </div>
@@ -501,7 +503,7 @@ export function NewsGridSections() {
                     className="inline-block w-1 h-5 shrink-0"
                   />
                   <h2 className="font-display text-2xl font-bold text-neutral-900 dark:text-white whitespace-nowrap">
-                    {sec.title}
+                    {tSectionTitle(sec)}
                   </h2>
                   <span className="h-[2px] flex-1 bg-gradient-to-r from-[#E1262D] via-[#E1262D]/30 to-transparent" />
                 </div>
@@ -519,7 +521,7 @@ export function NewsGridSections() {
                             : 'text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white'
                         }`}
                       >
-                        {tab}
+                        {tab === 'All' ? t.allSections : tCat(tab)}
                       </button>
                     ))}
                   </div>
@@ -540,12 +542,12 @@ export function NewsGridSections() {
                   {liveNewsLoading ? 'Synchronizing live news dispatches...' : 'No dispatches in this desk yet.'}
                 </div>
               ) : (
-                <div className="iconpostbd-marquee-container relative overflow-hidden rounded-xl border border-neutral-200/80 dark:border-neutral-800 bg-white/80 dark:bg-neutral-900/75 backdrop-blur-md py-4 px-2 shadow-sm">
+                <div className="iconpostbd-marquee-container site-card-surface relative overflow-hidden rounded-xl border border-neutral-200/80 dark:border-neutral-800 bg-white/80 dark:bg-neutral-900/75 backdrop-blur-md py-4 px-2 shadow-sm">
                   <div className={`iconpostbd-marquee-track gap-4 ${marqueePaused ? 'is-paused' : ''}`}>
                     {marqueeItems.map((item, idx) => (
                       <article
                         key={`latest-mq-${item.id}-${idx}`}
-                        className="w-[300px] sm:w-[340px] shrink-0 bg-white dark:bg-neutral-950/90 border border-neutral-200/90 dark:border-neutral-800 rounded-lg overflow-hidden flex items-center gap-3.5 p-3 hover:-translate-y-0.5 hover:border-[#E1262D] hover:shadow-lg transition-all duration-300 group"
+                        className="site-card-surface w-[300px] sm:w-[340px] shrink-0 bg-white dark:bg-neutral-950/90 border border-neutral-200/90 dark:border-neutral-800 rounded-lg overflow-hidden flex items-center gap-3.5 p-3 hover:-translate-y-0.5 hover:border-[#E1262D] hover:shadow-lg transition-all duration-300 group"
                       >
                         <button
                           type="button"
@@ -563,7 +565,7 @@ export function NewsGridSections() {
                         <div className="min-w-0 flex-1 flex flex-col justify-between h-full">
                           <div className="text-[10px] font-mono text-neutral-500 dark:text-neutral-400 truncate">
                             <span style={{ color: primaryColor }} className="font-bold uppercase">
-                              {item.category}
+                              {tCat(item.category)}
                             </span>{' '}
                             · {item.displayDate}
                           </div>
@@ -621,7 +623,7 @@ export function NewsGridSections() {
                           }`}
                         >
                           {followed && <Check className="w-3 h-3" />}
-                          <span>{cat.name}</span>
+                          <span>{tCat(cat.name)}</span>
                         </button>
                       );
                     })}
@@ -634,10 +636,10 @@ export function NewsGridSections() {
                         key={`pers-${p.id}-${idx}`}
                         type="button"
                         onClick={() => openArticle(p)}
-                        className="text-left p-3.5 rounded-lg bg-white/85 dark:bg-neutral-900/85 backdrop-blur-md border border-neutral-200 dark:border-neutral-800 hover:border-[#0D47FF] hover:shadow-md transition-all cursor-pointer"
+                        className="site-card-surface text-left p-3.5 rounded-lg bg-white/85 dark:bg-neutral-900/85 backdrop-blur-md border border-neutral-200 dark:border-neutral-800 hover:border-[#0D47FF] hover:shadow-md transition-all cursor-pointer"
                       >
                         <div className="text-[10px] font-mono text-[#0D47FF] dark:text-sky-400 font-bold uppercase">
-                          {p.category} · {p.readMinutes || 3} min read
+                          {tCat(p.category)} · {p.readMinutes || 3} min read
                         </div>
                         <div className="font-display text-sm font-bold mt-1 line-clamp-2">{p.title}</div>
                       </button>
@@ -683,9 +685,9 @@ export function NewsGridSections() {
         if (publishedArticles.length === 0) return null;
 
         const trendingTabs: Array<{ label: string; value: 'All' | CategoryName }> = [
-          { label: 'All', value: 'All' },
+          { label: t.allSections, value: 'All' },
           ...visibleCategories.map((c) => ({
-            label: c.name === 'Bangladesh National' ? 'National' : c.name,
+            label: tCat(c.name),
             value: c.name as CategoryName,
           })),
         ];
@@ -698,7 +700,7 @@ export function NewsGridSections() {
                 <div className="flex items-center gap-3 flex-1 min-w-[200px]">
                   <Flame style={{ color: primaryColor }} className="w-5 h-5 shrink-0" />
                   <h2 className="font-display text-2xl font-bold text-neutral-900 dark:text-white whitespace-nowrap">
-                    {sec.title}
+                    {/^(trending now|জনপ্রিয় এখন)$/i.test(sec.title || '') ? t.trending : tSectionTitle(sec)}
                   </h2>
                   <span className="h-[2px] flex-1 bg-gradient-to-r from-[#E1262D] via-[#0D47FF]/30 to-transparent" />
                 </div>
@@ -811,7 +813,7 @@ export function NewsGridSections() {
                             className="relative z-10 p-5 sm:p-7 text-left space-y-2 cursor-pointer"
                           >
                             <div className="font-mono text-[11px] text-sky-300 font-bold uppercase">
-                              {leadTrend.category} · {leadTrend.sourceName || leadTrend.authorName} ·{' '}
+                              {tCat(leadTrend.category)} · {leadTrend.sourceName || leadTrend.authorName} ·{' '}
                               <span className="tabular-nums">{leadTrend.displayDate}</span>
                             </div>
                             <h3 className="font-display text-2xl sm:text-3xl font-extrabold text-white leading-tight group-hover:text-amber-200 transition-colors">
@@ -836,7 +838,7 @@ export function NewsGridSections() {
                           {rankedStack.map((item, sIdx) => (
                             <article
                               key={`trend-stack-${item.id}-${sIdx}`}
-                              className="flex-1 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 hover:border-[#E1262D] rounded-lg p-3 flex items-center gap-3.5 transition-colors group"
+                              className="site-card-surface flex-1 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 hover:border-[#E1262D] rounded-lg p-3 flex items-center gap-3.5 transition-colors group"
                             >
                               <span className="font-mono text-xl font-black text-neutral-300 dark:text-neutral-700 group-hover:text-[#E1262D] tabular-nums w-7 shrink-0 text-center transition-colors">
                                 {String(sIdx + 2).padStart(2, '0')}
@@ -871,7 +873,7 @@ export function NewsGridSections() {
                             <div className="min-w-0 flex-1 space-y-1">
                               <div className="flex items-center justify-between gap-2 text-[10px] font-mono text-neutral-500">
                                 <span style={{ color: primaryColor }} className="font-bold uppercase truncate">
-                                  {item.category} · {item.displayDate}
+                                  {tCat(item.category)} · {item.displayDate}
                                 </span>
                                 <button
                                   type="button"
@@ -912,7 +914,7 @@ export function NewsGridSections() {
                             key={`trend-extra-${item.id}-${eIdx}`}
                             type="button"
                             onClick={() => openArticle(item)}
-                            className="text-left p-3.5 rounded-lg bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 hover:border-[#E1262D] flex items-center gap-3 group cursor-pointer"
+                            className="site-card-surface text-left p-3.5 rounded-lg bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 hover:border-[#E1262D] flex items-center gap-3 group cursor-pointer"
                           >
                             <span className="font-mono text-sm font-black text-[#E1262D] tabular-nums shrink-0">
                               {String(eIdx + 6).padStart(2, '0')}
@@ -926,7 +928,7 @@ export function NewsGridSections() {
                             />
                             <div className="min-w-0 flex-1">
                               <div className="text-[10px] font-mono text-neutral-500 uppercase truncate">
-                                {item.category} · {item.displayDate}
+                                {tCat(item.category)} · {item.displayDate}
                               </div>
                               <div className="font-display text-xs font-bold text-neutral-900 dark:text-white line-clamp-2 group-hover:text-[#E1262D] mt-0.5">
                                 {item.title}
@@ -1047,7 +1049,7 @@ export function NewsGridSections() {
                   <form
                     id="section-newsletter"
                     onSubmit={handleNewsletterSubmit}
-                    className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-lg p-6 sm:p-7 flex-1 flex flex-col justify-between"
+                    className="site-card-surface bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-lg p-6 sm:p-7 flex-1 flex flex-col justify-between"
                   >
                     <div className="space-y-2">
                       <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#E1262D]">
@@ -1055,7 +1057,7 @@ export function NewsGridSections() {
                         <span>{t.newsletterTitle}</span>
                       </div>
                       <h3 className="font-display text-xl font-bold text-neutral-900 dark:text-white leading-snug">
-                        Morning Editorial Briefing
+                        {t.morningBriefing}
                       </h3>
                       <p className="text-xs text-neutral-600 dark:text-neutral-400 leading-relaxed">
                         Receive curated national dispatches, market highlights, and special investigations delivered directly to your inbox.
@@ -1110,7 +1112,7 @@ export function NewsGridSections() {
               <div className="flex items-center gap-3 mb-5">
                 <Award style={{ color: primaryColor }} className="w-5 h-5 shrink-0" />
                 <h2 className="font-display text-2xl font-bold text-neutral-900 dark:text-white whitespace-nowrap">
-                  {sec.title}
+                  {tSectionTitle(sec)}
                 </h2>
                 <span className="h-[2px] flex-1 bg-gradient-to-r from-[#0D47FF] via-[#0D47FF]/30 to-transparent" />
               </div>
@@ -1118,7 +1120,7 @@ export function NewsGridSections() {
                 {picks.map((pick, idx) => (
                   <article
                     key={`pick-${pick.id}-${idx}`}
-                    className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-md overflow-hidden flex flex-col group"
+                    className="site-card-surface bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-md overflow-hidden flex flex-col group"
                   >
                     {sec.showImages !== false && (
                       <button
@@ -1137,7 +1139,7 @@ export function NewsGridSections() {
                     )}
                     <div className="p-4 flex-1 flex flex-col">
                       <div className="text-[10px] font-mono uppercase text-[#0D47FF] dark:text-sky-400 font-bold">
-                        {pick.category}
+                        {tCat(pick.category)}
                       </div>
                       <button
                         type="button"
@@ -1174,12 +1176,12 @@ export function NewsGridSections() {
           <div key={sec.id}>
             {renderSectionEditBar(sec)}
             <section className="max-w-7xl mx-auto px-4 sm:px-6">
-              <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-md p-6">
+              <div className="site-card-surface bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-md p-6">
                 <div className="flex flex-wrap items-center justify-between gap-3 mb-5 pb-3 border-b border-neutral-200 dark:border-neutral-800">
                   <div className="flex items-center gap-2">
                     <Flame className="w-5 h-5 text-[#E1262D]" />
                     <h2 className="font-display text-2xl font-bold text-neutral-900 dark:text-white">
-                      {sec.title}
+                      {tSectionTitle(sec)}
                     </h2>
                   </div>
                   <span className="font-mono text-xs text-neutral-400">{sec.subtitle}</span>
@@ -1198,7 +1200,7 @@ export function NewsGridSections() {
                           {String(idx + 1).padStart(2, '0')}
                         </div>
                         <div className="text-[10px] font-mono uppercase text-neutral-500 mt-1">
-                          {story.category}
+                          {tCat(story.category)}
                         </div>
                         <h3 className="font-display text-sm font-bold text-neutral-900 dark:text-white leading-snug mt-1 group-hover:text-[#E1262D] line-clamp-3">
                           {story.title}
@@ -1231,7 +1233,7 @@ export function NewsGridSections() {
                     className="inline-block w-1 h-5 shrink-0"
                   />
                   <h2 className="font-display text-2xl font-bold text-neutral-900 dark:text-white whitespace-nowrap">
-                    {sec.title}
+                    {/^(editorial desks|সংবাদ বিভাগসমূহ|categories.*)$/i.test(sec.title || '') ? t.editorialDesks : tSectionTitle(sec)}
                   </h2>
                   <span className="h-[2px] flex-1 bg-gradient-to-r from-[#E1262D] via-[#E1262D]/30 to-transparent" />
                 </div>
@@ -1245,7 +1247,7 @@ export function NewsGridSections() {
                     }}
                     className="inline-flex items-center gap-1 text-xs font-bold text-[#E1262D] hover:underline cursor-pointer whitespace-nowrap shrink-0"
                   >
-                    <span>Open {bentoTab} Desk</span>
+                    <span>{tCat(bentoTab)}</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </button>
                 )}
@@ -1264,10 +1266,10 @@ export function NewsGridSections() {
                   className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                     bentoTab === 'All'
                       ? 'shadow-2xs'
-                      : 'bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 text-neutral-700 dark:text-neutral-300 hover:border-[#E1262D]'
+                      : 'site-card-surface bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 text-neutral-700 dark:text-neutral-300 hover:border-[#E1262D]'
                   }`}
                 >
-                  <span>All</span>
+                  <span>{t.allSections}</span>
                   <span className="font-mono text-[10px] opacity-75 tabular-nums">
                     {publishedArticles.length}
                   </span>
@@ -1288,10 +1290,10 @@ export function NewsGridSections() {
                       className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                         active
                           ? 'shadow-2xs'
-                          : 'bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 text-neutral-700 dark:text-neutral-300 hover:border-[#E1262D]'
+                          : 'site-card-surface bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 text-neutral-700 dark:text-neutral-300 hover:border-[#E1262D]'
                       }`}
                     >
-                      <span>{cat.name}</span>
+                      <span>{tCat(cat.name)}</span>
                       <span className="font-mono text-[10px] opacity-75 tabular-nums">{count}</span>
                     </button>
                   );
@@ -1318,7 +1320,7 @@ export function NewsGridSections() {
                   {bentoStories.map((item, idx) => (
                     <div
                       key={`bento-sm-${item.id}-${idx}`}
-                      className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-lg overflow-hidden flex flex-col sm:flex-row group"
+                      className="site-card-surface bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-lg overflow-hidden flex flex-col sm:flex-row group"
                     >
                       <button
                         type="button"
@@ -1336,7 +1338,7 @@ export function NewsGridSections() {
                       <div className="p-4 flex-1 flex flex-col justify-between">
                         <div>
                           <div className="text-[11px] font-mono text-neutral-500">
-                            <span className="text-[#E1262D] font-bold">{item.category}</span> · {item.displayDate}
+                            <span className="text-[#E1262D] font-bold">{tCat(item.category)}</span> · {item.displayDate}
                           </div>
                           <button
                             type="button"
@@ -1362,7 +1364,7 @@ export function NewsGridSections() {
                     {bentoStories.slice(0, 2).map((item, idx) => (
                       <div
                         key={`bento-l-${item.id}-${idx}`}
-                        className="flex-1 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-lg overflow-hidden flex flex-col group"
+                        className="site-card-surface flex-1 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-lg overflow-hidden flex flex-col group"
                       >
                         <button
                           type="button"
@@ -1379,7 +1381,7 @@ export function NewsGridSections() {
                         </button>
                         <div className="p-3.5">
                           <div className="text-[10px] font-mono text-neutral-500">
-                            <span className="text-[#E1262D] font-bold">{item.category}</span> ·{' '}
+                            <span className="text-[#E1262D] font-bold">{tCat(item.category)}</span> ·{' '}
                             {item.displayDate}
                           </div>
                           <button
@@ -1413,7 +1415,7 @@ export function NewsGridSections() {
                       <div className="relative z-10">
                         <div className="flex items-center gap-2 text-xs text-neutral-300 mb-1.5">
                           <span className="font-mono text-[11px] uppercase tracking-wider font-bold text-[#ff6b70]">
-                            {bentoStories[2].category}
+                            {tCat(bentoStories[2].category)}
                           </span>
                           <span className="text-neutral-500">·</span>
                           <span className="font-mono tabular-nums">{bentoStories[2].displayDate}</span>
@@ -1439,7 +1441,7 @@ export function NewsGridSections() {
                       {bentoStories.slice(3, 5).map((item, idx) => (
                         <div
                           key={`bento-r-${item.id}-${idx}`}
-                          className="flex-1 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-lg overflow-hidden flex flex-col group"
+                          className="site-card-surface flex-1 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-lg overflow-hidden flex flex-col group"
                         >
                           <button
                             type="button"
@@ -1456,7 +1458,7 @@ export function NewsGridSections() {
                           </button>
                           <div className="p-3.5">
                             <div className="text-[10px] font-mono text-neutral-500">
-                              <span className="text-[#E1262D] font-bold">{item.category}</span> ·{' '}
+                              <span className="text-[#E1262D] font-bold">{tCat(item.category)}</span> ·{' '}
                               {item.displayDate}
                             </div>
                             <button
@@ -1690,7 +1692,7 @@ export function NewsGridSections() {
                 <div className="flex items-center gap-3 flex-1 min-w-[200px]">
                   <Trophy style={{ color: primaryColor }} className="w-5 h-5 shrink-0" />
                   <h2 className="font-display text-2xl font-bold text-neutral-900 dark:text-white whitespace-nowrap">
-                    {sec.title || 'Sports & Cricket Arena'}
+                    {/^(sports.*|খেলাধুলা.*)$/i.test(sec.title || '') ? t.sportsDesk : sec.title || t.sportsDesk}
                   </h2>
                   <span className="h-[2px] flex-1 bg-gradient-to-r from-[#0D47FF] via-[#0D47FF]/30 to-transparent" />
                 </div>
@@ -1703,7 +1705,7 @@ export function NewsGridSections() {
                   }}
                   className="inline-flex items-center gap-1 text-xs font-bold text-[#E1262D] hover:underline cursor-pointer whitespace-nowrap"
                 >
-                  <span>All Sports Dispatches</span>
+                  <span>{t.sportsDesk}</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </button>
               </div>
@@ -1711,7 +1713,7 @@ export function NewsGridSections() {
                 {sportsItems.map((item, idx) => (
                   <article
                     key={`sp-${item.id}-${idx}`}
-                    className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-md overflow-hidden flex flex-col group"
+                    className="site-card-surface bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-md overflow-hidden flex flex-col group"
                   >
                     {sec.showImages !== false && (
                       <button
@@ -1730,7 +1732,7 @@ export function NewsGridSections() {
                     )}
                     <div className="p-4 flex-1 flex flex-col">
                       <div className="text-[10px] font-mono uppercase text-[#0D47FF] dark:text-sky-400 font-bold">
-                        {item.category}
+                        {tCat(item.category)}
                         {sec.showDate !== false ? ` · ${item.displayDate}` : ''}
                       </div>
                       <button
@@ -1803,7 +1805,7 @@ export function NewsGridSections() {
                         setSelectedTopic(tp.name);
                         window.scrollTo({ top: 0, behavior: 'smooth' });
                       }}
-                      className="text-left p-4 rounded-md bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 hover:border-[#E1262D] transition-colors cursor-pointer group flex flex-col justify-between gap-2"
+                      className="site-card-surface text-left p-4 rounded-md bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 hover:border-[#E1262D] transition-colors cursor-pointer group flex flex-col justify-between gap-2"
                     >
                       <div>
                         <div className="flex items-center justify-between gap-2 text-[10px] font-mono uppercase">

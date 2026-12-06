@@ -2,6 +2,7 @@ import {
   Bookmark,
   ChevronLeft,
   ChevronRight,
+  Edit3,
   Globe2,
   Moon,
   RefreshCw,
@@ -36,7 +37,11 @@ export function UtilityRibbon() {
     bookmarks,
     setBookmarksDrawerOpen,
     siteSettings,
+    visualEditMode,
+    permissions,
+    openCmsWorkspace,
     t,
+    tCat,
   } = useNewspaper();
 
   const breakingStories = publishedArticles.filter((a) => a.isBreaking);
@@ -45,6 +50,12 @@ export function UtilityRibbon() {
 
   const activeTicker = tickerList[tickerIndex % Math.max(1, tickerList.length)];
   const accentColor = siteSettings.primaryColor || '#E1262D';
+  const secondaryColor = siteSettings.secondaryColor || '#0D47FF';
+  const breakingBg = siteSettings.breakingBgColor?.trim();
+  const breakingText = siteSettings.breakingTextColor?.trim() || '#FFFFFF';
+  const breakingBadge = siteSettings.breakingLabelText?.trim() || t.breakingLabel;
+  const frontSloganText = siteSettings.frontSlogan?.trim();
+  const dateLocale = language === 'bn' ? 'bn-BD' : language === 'hi' ? 'hi-IN' : language === 'ar' ? 'ar-SA' : language;
 
   const handleNextTicker = () => {
     setTickerIndex((i) => (i + 1) % Math.max(1, tickerList.length));
@@ -54,14 +65,17 @@ export function UtilityRibbon() {
   };
 
   return (
-    <div className="border-b border-neutral-200 dark:border-neutral-800 bg-[#FDFBF7] dark:bg-[#0B0F17]">
+    <div
+      style={!darkMode && siteSettings.pageBgColor ? { backgroundColor: siteSettings.pageBgColor } : undefined}
+      className="border-b border-neutral-200 dark:border-neutral-800 bg-[#FDFBF7] dark:bg-[#0B0F17]"
+    >
       {/* Live Breaking Ticker Ribbon */}
       {siteSettings.showBreakingBar !== false && (
         <div
           style={{
-            background: `linear-gradient(90deg, ${siteSettings.secondaryColor || '#0D47FF'}, #0a2d9c)`,
+            background: breakingBg || `linear-gradient(90deg, ${secondaryColor}, #0a2d9c)`,
+            color: breakingText,
           }}
-          className="text-white"
         >
           <div className="max-w-7xl mx-auto px-4 sm:px-6 min-h-9 py-1 flex items-center justify-between gap-3 text-xs">
             <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-1">
@@ -86,27 +100,28 @@ export function UtilityRibbon() {
 
               <span className="inline-flex items-center gap-1 font-bold uppercase tracking-wider text-amber-300 shrink-0 text-[11px] whitespace-nowrap">
                 <Zap className="w-3 h-3" />
-                <span>{t.breakingLabel}</span>
+                <span>{breakingBadge}</span>
               </span>
 
               {activeTicker ? (
                 <button
                   type="button"
                   onClick={() => openArticle(activeTicker)}
-                  className="truncate font-medium text-white/95 hover:underline text-left cursor-pointer min-w-0 flex-1"
+                  style={{ color: breakingText }}
+                  className="truncate font-medium opacity-95 hover:underline text-left cursor-pointer min-w-0 flex-1"
                 >
                   {activeTicker.title}
                 </button>
               ) : (
-                <span className="text-white/80 truncate">
-                  {liveNewsLoading ? 'Loading latest verified headlines...' : 'Breaking wire standby'}
+                <span className="opacity-80 truncate">
+                  {liveNewsLoading ? t.updating : breakingBadge}
                 </span>
               )}
             </div>
 
-            <div className="hidden md:flex items-center gap-2.5 shrink-0 font-mono text-[11px] text-white/85 tabular-nums">
+            <div className="hidden md:flex items-center gap-2.5 shrink-0 font-mono text-[11px] opacity-85 tabular-nums">
               <span>
-                {new Date().toLocaleDateString('en-US', {
+                {new Date().toLocaleDateString(dateLocale, {
                   weekday: 'short',
                   month: 'short',
                   day: 'numeric',
@@ -116,12 +131,47 @@ export function UtilityRibbon() {
               <button
                 type="button"
                 onClick={() => void refreshLiveNews()}
-                aria-label="Refresh headlines"
+                aria-label={t.refresh}
                 className="p-1 rounded hover:bg-white/15 cursor-pointer"
-                title="Refresh headlines"
+                title={t.refresh}
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${liveNewsLoading ? 'animate-spin' : ''}`} />
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Frontpage Slogan & Broadsheet Edition Strip */}
+      {(frontSloganText || (visualEditMode && permissions.canCustomizeSite)) && (
+        <div
+          style={!darkMode && siteSettings.cardBgColor ? { backgroundColor: siteSettings.cardBgColor } : undefined}
+          className="border-b border-neutral-200/70 dark:border-neutral-800/70 bg-white/70 dark:bg-[#0D131F]/80"
+        >
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 py-1.5 flex items-center justify-center sm:justify-between gap-3 text-[11px] sm:text-xs">
+            <div className="flex items-center gap-2 min-w-0">
+              <span
+                style={{ backgroundColor: accentColor }}
+                className="w-2 h-2 rounded-full shrink-0"
+              />
+              <span className="font-display font-semibold tracking-tight text-neutral-800 dark:text-neutral-200 truncate">
+                {frontSloganText || siteSettings.tagline}
+              </span>
+            </div>
+            <div className="hidden sm:flex items-center gap-2.5 shrink-0">
+              <span className="font-mono text-[10px] uppercase tracking-widest text-neutral-500 dark:text-neutral-400">
+                {siteSettings.tagline}
+              </span>
+              {visualEditMode && permissions.canCustomizeSite && (
+                <button
+                  type="button"
+                  onClick={() => openCmsWorkspace('appearance', { area: 'header' })}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-amber-400 bg-amber-50 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 font-bold text-[10px] hover:border-[#E1262D] cursor-pointer"
+                >
+                  <Edit3 className="w-2.5 h-2.5" />
+                  <span>Edit Slogan &amp; Colors</span>
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -147,7 +197,7 @@ export function UtilityRibbon() {
           )}
 
           <select
-            aria-label="Filter by editorial category"
+            aria-label={t.allSections}
             value={selectedCategory}
             onChange={(e) => {
               setSelectedCategory(e.target.value as CategoryName | 'All');
@@ -161,7 +211,7 @@ export function UtilityRibbon() {
               .filter((c) => c.visible !== false)
               .map((cat) => (
                 <option key={cat.id} value={cat.name}>
-                  {cat.name}
+                  {tCat(cat.name)}
                 </option>
               ))}
           </select>
@@ -177,14 +227,14 @@ export function UtilityRibbon() {
                 onChange={(e) => setLanguage(e.target.value as LanguageCode)}
                 className="bg-transparent text-xs font-semibold uppercase focus:outline-none cursor-pointer"
               >
-                <option value="en">EN</option>
-                <option value="es">ES</option>
-                <option value="fr">FR</option>
-                <option value="de">DE</option>
-                <option value="ja">JA</option>
                 <option value="bn">BN · বাংলা</option>
+                <option value="en">EN · English</option>
                 <option value="hi">HI · हिन्दी</option>
                 <option value="ar">AR · العربية</option>
+                <option value="es">ES · Español</option>
+                <option value="fr">FR · Français</option>
+                <option value="de">DE · Deutsch</option>
+                <option value="ja">JA · 日本語</option>
               </select>
             </label>
 
@@ -203,7 +253,7 @@ export function UtilityRibbon() {
                 onClick={() => setBookmarksDrawerOpen(true)}
                 className="h-9 inline-flex items-center gap-1.5 px-3 text-xs font-semibold border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 text-neutral-700 dark:text-neutral-200 rounded-lg hover:border-[#E1262D] transition-colors cursor-pointer whitespace-nowrap"
               >
-                <Bookmark className="w-3.5 h-3.5 text-[#E1262D]" />
+                <Bookmark style={{ color: accentColor }} className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">{t.bookmarks}</span>
                 <span className="font-mono text-[11px] text-neutral-500 tabular-nums">
                   ({bookmarks.length})
@@ -240,7 +290,7 @@ export function UtilityRibbon() {
                 : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-950 dark:hover:text-white'
             }`}
           >
-            All Editions
+            {t.allEditions}
             {selectedTag === 'All' && selectedCategory === 'All' && (
               <span
                 style={{ backgroundColor: accentColor }}
@@ -268,7 +318,7 @@ export function UtilityRibbon() {
                     : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-950 dark:hover:text-white'
                 }`}
               >
-                {tag.name}
+                {tCat(tag.name)}
                 {active && (
                   <span
                     style={{ backgroundColor: tagColor }}
@@ -283,3 +333,4 @@ export function UtilityRibbon() {
     </div>
   );
 }
+
