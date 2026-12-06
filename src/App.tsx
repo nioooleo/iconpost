@@ -13,6 +13,7 @@ import { OfflineIndicator } from './components/PWAControls';
 import { ThreeDNewsGlobe } from './components/ThreeDNewsGlobe';
 import { UtilityRibbon } from './components/UtilityRibbon';
 import { AdsenseScriptLoader } from './components/AdSlotUnit';
+import { BrandIdentityModal } from './components/BrandIdentityModal';
 import { NewspaperProvider, useNewspaper } from './contexts/NewspaperContext';
 
 function ToastNotifications() {
@@ -35,27 +36,55 @@ function ToastNotifications() {
 }
 
 function VisualEditFloatBar() {
-  const { visualEditMode, setVisualEditMode, setActiveView, isStaffAuthenticated } = useNewspaper();
+  const {
+    visualEditMode,
+    setVisualEditMode,
+    setActiveView,
+    openCmsWorkspace,
+    isStaffAuthenticated,
+    permissions,
+  } = useNewspaper();
+  const [brandModalOpen, setBrandModalOpen] = useState(false);
+
   if (!isStaffAuthenticated || !visualEditMode) return null;
 
   return (
-    <div className="fixed bottom-4 left-4 z-40 bg-neutral-900 text-white border border-[#E1262D] rounded-md px-4 py-2.5 shadow-xl flex items-center gap-3 text-xs">
-      <span className="font-bold text-amber-300">Visual Edit Mode Active</span>
-      <button
-        type="button"
-        onClick={() => setActiveView('newsroom')}
-        className="px-2.5 py-1 bg-[#E1262D] text-white font-bold rounded cursor-pointer"
-      >
-        Open CMS Customizer
-      </button>
-      <button
-        type="button"
-        onClick={() => setVisualEditMode(false)}
-        className="text-neutral-300 hover:text-white underline cursor-pointer"
-      >
-        Exit
-      </button>
-    </div>
+    <>
+      <div className="fixed bottom-4 left-4 z-40 bg-neutral-900 text-white border border-[#E1262D] rounded-md px-3.5 py-2 shadow-xl flex flex-wrap items-center gap-2.5 text-xs">
+        <span className="font-bold text-amber-300">Visual Edit Mode</span>
+        {(permissions.canCustomizeSite || permissions.canConfigureSettings) && (
+          <button
+            type="button"
+            onClick={() => setBrandModalOpen(true)}
+            className="px-2.5 py-1 bg-[#0D47FF] hover:bg-blue-700 text-white font-bold rounded cursor-pointer"
+          >
+            Logo &amp; Favicon
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={() => openCmsWorkspace('appearance', { area: 'header' })}
+          className="px-2.5 py-1 bg-[#E1262D] hover:bg-rose-700 text-white font-bold rounded cursor-pointer"
+        >
+          Open CMS Customizer
+        </button>
+        <button
+          type="button"
+          onClick={() => setVisualEditMode(false)}
+          className="text-neutral-300 hover:text-white underline cursor-pointer"
+        >
+          Exit
+        </button>
+      </div>
+      <BrandIdentityModal
+        open={brandModalOpen}
+        onClose={() => setBrandModalOpen(false)}
+        onOpenAppearanceTab={() => {
+          setActiveView('newsroom');
+          openCmsWorkspace('appearance', { area: 'header' });
+        }}
+      />
+    </>
   );
 }
 

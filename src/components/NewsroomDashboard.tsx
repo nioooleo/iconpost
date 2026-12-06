@@ -59,6 +59,11 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNewspaper } from '../contexts/NewspaperContext';
 import { CATEGORIES, DEFAULT_HOMEPAGE_SECTIONS, NEWS_BUREAUS } from '../data/seedArticles';
 import {
+  BrandIdentityModal,
+  OFFICIAL_BRAND_FAVICON_URL,
+  OFFICIAL_BRAND_LOGO_URL,
+} from './BrandIdentityModal';
+import {
   ALL_ROLES,
   AdCampaign,
   Article,
@@ -521,6 +526,7 @@ export function NewsroomDashboard() {
     setLocalSettings(updater);
   };
   const [uploadingBrandAsset, setUploadingBrandAsset] = useState<'siteIcon' | 'favicon' | null>(null);
+  const [brandModalOpen, setBrandModalOpen] = useState(false);
   const [savingSettings, setSavingSettings] = useState(false);
   const [appearanceBanner, setAppearanceBanner] = useState<{ ok: boolean; msg: string } | null>(null);
   const [savingArticle, setSavingArticle] = useState(false);
@@ -1603,7 +1609,7 @@ export function NewsroomDashboard() {
               <img
                 src={siteSettings.siteIconUrl}
                 alt={siteSettings.siteName || 'Site Icon'}
-                className="w-9 h-9 rounded-xl object-cover shrink-0 bg-slate-100 dark:bg-neutral-800 border border-slate-200 dark:border-neutral-700"
+                className="h-9 w-11 rounded-xl object-contain shrink-0 bg-white p-0.5 border border-slate-200 dark:border-neutral-700"
               />
             ) : (
               /* Geometric multi-dot mark */
@@ -1685,7 +1691,7 @@ export function NewsroomDashboard() {
                     <img
                       src={siteSettings.siteIconUrl}
                       alt={siteSettings.siteName || 'Site Icon'}
-                      className="w-7 h-7 rounded-lg object-cover shrink-0"
+                      className="h-8 w-10 rounded-lg object-contain shrink-0 bg-white p-0.5 border border-slate-200 dark:border-neutral-700"
                     />
                   ) : (
                     <div className="grid grid-cols-2 gap-0.5 shrink-0" aria-hidden="true">
@@ -1847,6 +1853,18 @@ export function NewsroomDashboard() {
                 >
                   <FilePlus2 className="w-3.5 h-3.5" />
                   <span>New Post</span>
+                </button>
+              )}
+
+              {(permissions.canCustomizeSite || permissions.canConfigureSettings) && (
+                <button
+                  type="button"
+                  onClick={() => setBrandModalOpen(true)}
+                  title="Change Site Logo, Icon & Favicon Live Anywhere"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[38px] rounded-xl font-bold border border-[#E8ECF4] dark:border-neutral-700 bg-white dark:bg-neutral-900 hover:border-[#0D47FF] text-slate-700 dark:text-neutral-200 cursor-pointer transition-colors"
+                >
+                  <ImageIcon className="w-3.5 h-3.5 text-[#0D47FF]" />
+                  <span className="hidden xl:inline">Logo &amp; Favicon</span>
                 </button>
               )}
 
@@ -4670,7 +4688,7 @@ export function NewsroomDashboard() {
                           Site Brand Icon / Logo
                         </label>
                         <div className="flex items-center gap-2">
-                          <div className="w-12 h-10 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-neutral-950 flex items-center justify-center overflow-hidden shrink-0">
+                          <div className="w-14 h-10 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white flex items-center justify-center overflow-hidden shrink-0">
                             {localSettings.siteIconUrl ? (
                               <img
                                 src={localSettings.siteIconUrl}
@@ -4692,29 +4710,39 @@ export function NewsroomDashboard() {
                             onChange={(e) =>
                               updateLocalSettings({ ...localSettings, siteIconUrl: e.target.value })
                             }
-                            placeholder="/assets/aistudio/IMG-20261205-WA0000_1__47b4e567.jpg or https://..."
+                            placeholder={`${OFFICIAL_BRAND_LOGO_URL} or https://...`}
                             className="flex-1 min-w-0 min-h-[38px] px-2.5 py-1.5 rounded bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 font-mono text-[11px]"
                           />
                         </div>
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 hover:border-[#7C3AED] font-semibold cursor-pointer">
                             <Upload className="w-3 h-3 text-[#7C3AED]" />
                             <span>
-                              {uploadingBrandAsset === 'siteIcon' ? 'Uploading...' : 'Upload Icon'}
+                              {uploadingBrandAsset === 'siteIcon' ? 'Uploading...' : 'Upload Logo'}
                             </span>
                             <input
                               type="file"
-                              accept="image/png,image/jpeg,image/webp,image/gif,image/x-icon,image/vnd.microsoft.icon,image/svg+xml,.jfif,.ico,.svg"
+                              accept="image/png,image/jpeg,image/webp,image/gif,image/x-icon,image/vnd.microsoft.icon,.jfif,.ico"
                               className="hidden"
                               onChange={(e) => void handleBrandAssetUpload(e, 'siteIcon')}
                             />
                           </label>
+                          <button
+                            type="button"
+                            onClick={() => setBrandModalOpen(true)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 hover:border-[#0D47FF] font-semibold cursor-pointer"
+                          >
+                            <ImageIcon className="w-3 h-3 text-[#0D47FF]" />
+                            <span>Library</span>
+                          </button>
                           {localSettings.siteIconUrl && (
                             <button
                               type="button"
                               onClick={async () => {
-                                const defaultLogo = '/assets/aistudio/IMG-20261205-WA0000_1__47b4e567.jpg';
-                                const next = { ...localSettings, siteIconUrl: defaultLogo };
+                                const next = {
+                                  ...localSettings,
+                                  siteIconUrl: OFFICIAL_BRAND_LOGO_URL,
+                                };
                                 setLocalSettings(next);
                                 const res = await saveSiteSettings(next);
                                 if (res?.ok !== false) isAppearanceDirtyRef.current = false;
@@ -4732,14 +4760,11 @@ export function NewsroomDashboard() {
                           Browser Tab Favicon (.ico / .png / .jpg)
                         </label>
                         <div className="flex items-center gap-2">
-                          <div className="w-10 h-10 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 flex items-center justify-center overflow-hidden shrink-0">
+                          <div className="w-10 h-10 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white flex items-center justify-center overflow-hidden shrink-0">
                             <img
-                              src={
-                                localSettings.faviconUrl ||
-                                '/assets/aistudio/WhatsApp_Image_2026-12-03_at_6.50.36_PM__1__8510fbb0.jpeg'
-                              }
+                              src={localSettings.faviconUrl || OFFICIAL_BRAND_FAVICON_URL}
                               alt="Favicon preview"
-                              className="w-6 h-6 object-contain"
+                              className="w-7 h-7 object-contain"
                             />
                           </div>
                           <input
@@ -4748,11 +4773,11 @@ export function NewsroomDashboard() {
                             onChange={(e) =>
                               updateLocalSettings({ ...localSettings, faviconUrl: e.target.value })
                             }
-                            placeholder="/favicon-48x48.png or /uploads/..."
+                            placeholder={`${OFFICIAL_BRAND_FAVICON_URL} or /uploads/...`}
                             className="flex-1 min-w-0 min-h-[38px] px-2.5 py-1.5 rounded bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 font-mono text-[11px]"
                           />
                         </div>
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 hover:border-[#7C3AED] font-semibold cursor-pointer">
                             <Upload className="w-3 h-3 text-[#7C3AED]" />
                             <span>
@@ -4760,17 +4785,36 @@ export function NewsroomDashboard() {
                             </span>
                             <input
                               type="file"
-                              accept="image/png,image/jpeg,image/x-icon,image/vnd.microsoft.icon,image/webp,image/gif,image/svg+xml,.jfif,.ico,.svg"
+                              accept="image/png,image/jpeg,image/x-icon,image/vnd.microsoft.icon,image/webp,image/gif,.jfif,.ico"
                               className="hidden"
                               onChange={(e) => void handleBrandAssetUpload(e, 'favicon')}
                             />
                           </label>
+                          {localSettings.siteIconUrl && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const next = {
+                                  ...localSettings,
+                                  faviconUrl: localSettings.siteIconUrl,
+                                };
+                                setLocalSettings(next);
+                                const res = await saveSiteSettings(next);
+                                if (res?.ok !== false) isAppearanceDirtyRef.current = false;
+                              }}
+                              className="px-2 py-1 rounded-lg bg-white dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 text-[11px] font-semibold hover:border-[#0D47FF] cursor-pointer"
+                            >
+                              Use Logo
+                            </button>
+                          )}
                           {localSettings.faviconUrl && (
                             <button
                               type="button"
                               onClick={async () => {
-                                const defaultFavicon = '/assets/aistudio/WhatsApp_Image_2026-12-03_at_6.50.36_PM__1__8510fbb0.jpeg';
-                                const next = { ...localSettings, faviconUrl: defaultFavicon };
+                                const next = {
+                                  ...localSettings,
+                                  faviconUrl: OFFICIAL_BRAND_FAVICON_URL,
+                                };
                                 setLocalSettings(next);
                                 const res = await saveSiteSettings(next);
                                 if (res?.ok !== false) isAppearanceDirtyRef.current = false;
@@ -4788,10 +4832,7 @@ export function NewsroomDashboard() {
                     <div className="rounded-lg border border-[#E8ECF4] dark:border-neutral-800 bg-white dark:bg-neutral-900 p-2.5 space-y-1.5">
                       <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-md bg-neutral-100 dark:bg-neutral-800 max-w-xs">
                         <img
-                          src={
-                            localSettings.faviconUrl ||
-                            '/assets/aistudio/WhatsApp_Image_2026-12-03_at_6.50.36_PM__1__8510fbb0.jpeg'
-                          }
+                          src={localSettings.faviconUrl || OFFICIAL_BRAND_FAVICON_URL}
                           alt=""
                           className="w-3.5 h-3.5 object-contain shrink-0"
                         />
@@ -5037,7 +5078,7 @@ export function NewsroomDashboard() {
                           <img
                             src={localSettings.siteIconUrl}
                             alt="Brand Icon"
-                            className="h-7 w-auto max-w-[84px] rounded object-contain bg-neutral-950 p-0.5 shrink-0"
+                            className="h-7 w-auto max-w-[92px] rounded object-contain bg-white border border-neutral-200 dark:border-neutral-700 p-0.5 shrink-0"
                           />
                         ) : (
                           <span
@@ -5440,34 +5481,75 @@ export function NewsroomDashboard() {
                                 {m.altText}
                               </div>
                             </div>
-                            <div className="mt-2 flex items-center justify-between text-[10px] font-mono text-neutral-400">
-                              <span>
-                                {mType} · {m.aspectRatio}
-                              </span>
-                              <div className="flex items-center gap-2">
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    if (navigator.clipboard?.writeText) {
-                                      void navigator.clipboard.writeText(m.url);
-                                      pushToast('URL Copied', m.url);
-                                    }
-                                  }}
-                                  title="Copy Asset URL"
-                                  className="text-neutral-500 hover:text-[#0D47FF] cursor-pointer"
-                                >
-                                  <Copy className="w-3.5 h-3.5" />
-                                </button>
-                                {!m.id.startsWith('media-editorial') && (
+                            <div className="mt-2 space-y-2">
+                              <div className="flex items-center justify-between text-[10px] font-mono text-neutral-400">
+                                <span>
+                                  {mType} · {m.aspectRatio}
+                                </span>
+                                <div className="flex items-center gap-2">
                                   <button
                                     type="button"
-                                    onClick={() => void deleteMediaAsset(m.id)}
-                                    className="text-neutral-400 hover:text-[#E1262D] cursor-pointer"
+                                    onClick={() => {
+                                      if (navigator.clipboard?.writeText) {
+                                        void navigator.clipboard.writeText(m.url);
+                                        pushToast('URL Copied', m.url);
+                                      }
+                                    }}
+                                    title="Copy Asset URL"
+                                    className="text-neutral-500 hover:text-[#0D47FF] cursor-pointer"
                                   >
-                                    <Trash2 className="w-3.5 h-3.5" />
+                                    <Copy className="w-3.5 h-3.5" />
                                   </button>
-                                )}
+                                  {!m.id.startsWith('media-editorial') && (
+                                    <button
+                                      type="button"
+                                      onClick={() => void deleteMediaAsset(m.id)}
+                                      className="text-neutral-400 hover:text-[#E1262D] cursor-pointer"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
+                                  )}
+                                </div>
                               </div>
+                              {mType === 'image' &&
+                                (permissions.canCustomizeSite || permissions.canConfigureSettings) && (
+                                  <div className="pt-1.5 border-t border-neutral-100 dark:border-neutral-800 flex items-center gap-1.5">
+                                    <button
+                                      type="button"
+                                      onClick={async () => {
+                                        const res = await saveSiteSettings({ siteIconUrl: m.url });
+                                        if (res?.ok !== false) {
+                                          isAppearanceDirtyRef.current = false;
+                                          setLocalSettings((prev) => ({ ...prev, siteIconUrl: m.url }));
+                                        }
+                                      }}
+                                      className={`flex-1 px-2 py-1 rounded text-[10px] font-bold border cursor-pointer transition-colors ${
+                                        siteSettings.siteIconUrl === m.url
+                                          ? 'bg-[#7C3AED] border-[#7C3AED] text-white'
+                                          : 'bg-neutral-50 dark:bg-neutral-900 border-neutral-200 dark:border-neutral-700 text-slate-700 dark:text-neutral-200 hover:border-[#7C3AED]'
+                                      }`}
+                                    >
+                                      {siteSettings.siteIconUrl === m.url ? 'Active Logo' : 'Set Logo'}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={async () => {
+                                        const res = await saveSiteSettings({ faviconUrl: m.url });
+                                        if (res?.ok !== false) {
+                                          isAppearanceDirtyRef.current = false;
+                                          setLocalSettings((prev) => ({ ...prev, faviconUrl: m.url }));
+                                        }
+                                      }}
+                                      className={`flex-1 px-2 py-1 rounded text-[10px] font-bold border cursor-pointer transition-colors ${
+                                        siteSettings.faviconUrl === m.url
+                                          ? 'bg-[#0D47FF] border-[#0D47FF] text-white'
+                                          : 'bg-neutral-50 dark:bg-neutral-900 border-neutral-200 dark:border-neutral-700 text-slate-700 dark:text-neutral-200 hover:border-[#0D47FF]'
+                                      }`}
+                                    >
+                                      {siteSettings.faviconUrl === m.url ? 'Active Tab' : 'Set Favicon'}
+                                    </button>
+                                  </div>
+                                )}
                             </div>
                           </div>
                         </div>
@@ -7291,6 +7373,13 @@ export function NewsroomDashboard() {
           onClose={() => setBuilderPage(null)}
         />
       )}
+
+      {/* Anywhere Quick Logo, Icon & Favicon Studio */}
+      <BrandIdentityModal
+        open={brandModalOpen}
+        onClose={() => setBrandModalOpen(false)}
+        onOpenAppearanceTab={() => setActiveTab('appearance')}
+      />
     </section>
   );
 }

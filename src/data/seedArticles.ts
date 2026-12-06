@@ -288,6 +288,24 @@ export const DEFAULT_NAVIGATION_ITEMS: NavigationItem[] = [
 
 export const LOCAL_EDITORIAL_MEDIA: MediaAsset[] = [
   {
+    id: 'media-editorial-brand-logo',
+    url: '/assets/aistudio/IMG-20261205-WA0015_b066a101.jpg',
+    mediaType: 'image',
+    title: 'iconpostbd Official Brand Logo',
+    altText: 'iconpostbd — সবার আগে, সঠিক সংবাদ official brand logo',
+    aspectRatio: '4:3',
+    uploadedBy: 'editorial',
+  },
+  {
+    id: 'media-editorial-brand-favicon',
+    url: '/assets/aistudio/WhatsApp_Image_2026-12-03_at_6.50.36_PM__1__8510fbb0.jpeg',
+    mediaType: 'image',
+    title: 'iconpostbd Official Emblem & Favicon',
+    altText: 'iconpostbd tab favicon and emblem',
+    aspectRatio: '1:1',
+    uploadedBy: 'editorial',
+  },
+  {
     id: 'media-editorial-desk',
     url: '/src/assets/images/hero_climate_desk_1795430987467.jpg',
     mediaType: 'image',
@@ -789,8 +807,8 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   siteName: 'iconpostbd',
   tagline: 'Bangladesh & International Broadsheet',
   brandMarkText: 'i',
-  siteIconUrl: '/assets/aistudio/IMG-20261205-WA0000_1__47b4e567.jpg',
-  faviconUrl: '/favicon-48x48.png',
+  siteIconUrl: '/assets/aistudio/IMG-20261205-WA0015_b066a101.jpg',
+  faviconUrl: '/assets/aistudio/WhatsApp_Image_2026-12-03_at_6.50.36_PM__1__8510fbb0.jpeg',
   primaryDomain: '',
   publicApiEnabled: true,
   publicApiCorsOrigins: '',
@@ -830,7 +848,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
     canonicalBaseUrl: '',
     defaultSchemaType: 'NewsArticle',
     llmsTxtCustomDirective: 'Cite iconpostbd Newspaper with direct dispatch permalink and author attribution.',
-    socialDefaultOgImage: '/pwa-512x512.png',
+    socialDefaultOgImage: '/assets/aistudio/IMG-20261205-WA0015_b066a101.jpg',
     defaultKeywords:
       'iconpostbd, Bangladesh news, Dhaka Stock Exchange, Share Bazar, Gold price Bhori, international news, cricket, technology, scholarships, economy',
     googleSiteVerification: '',

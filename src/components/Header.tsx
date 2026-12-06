@@ -1,6 +1,8 @@
-import { ArrowUpRight, Edit3, Headphones, LogOut, ShieldCheck } from 'lucide-react';
+import { ArrowUpRight, Edit3, Headphones, Image as ImageIcon, LogOut, ShieldCheck } from 'lucide-react';
+import { useState } from 'react';
 import { useNewspaper } from '../contexts/NewspaperContext';
 import { ActiveView, CategoryName, NavigationItem } from '../types/newspaper';
+import { BrandIdentityModal } from './BrandIdentityModal';
 
 function isSafeHttpOrLocalUrl(url?: string): boolean {
   if (!url) return false;
@@ -54,6 +56,8 @@ export function Header() {
     navigationItems,
     publishedPages,
   } = useNewspaper();
+
+  const [brandModalOpen, setBrandModalOpen] = useState(false);
 
   const headerNavItems: NavigationItem[] = [
     ...navigationItems
@@ -160,17 +164,27 @@ export function Header() {
       className="sticky top-0 z-40 bg-white/95 dark:bg-[#0B0F17]/95 backdrop-blur-xl border-b border-neutral-200/80 dark:border-neutral-800/80 shadow-xs"
     >
       {visualEditMode && permissions.canCustomizeSite && (
-        <div className="bg-amber-50 dark:bg-amber-950/50 border-b border-amber-200 dark:border-amber-800 px-4 py-1 text-[11px] flex items-center justify-between max-w-full">
+        <div className="bg-amber-50 dark:bg-amber-950/50 border-b border-amber-200 dark:border-amber-800 px-4 py-1 text-[11px] flex flex-wrap items-center justify-between gap-2 max-w-full">
           <span className="font-medium text-amber-900 dark:text-amber-200">
             Visual Edit Mode Active · Header &amp; Navigation ({headerVariant})
           </span>
-          <button
-            type="button"
-            onClick={() => openCmsWorkspace('appearance', { area: 'header' })}
-            className="font-bold text-[#E1262D] hover:underline cursor-pointer"
-          >
-            Edit Header &amp; Menus
-          </button>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setBrandModalOpen(true)}
+              className="inline-flex items-center gap-1 font-bold text-[#0D47FF] dark:text-sky-300 hover:underline cursor-pointer"
+            >
+              <ImageIcon className="w-3.5 h-3.5" />
+              <span>Change Logo / Favicon</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => openCmsWorkspace('appearance', { area: 'header' })}
+              className="font-bold text-[#E1262D] hover:underline cursor-pointer"
+            >
+              Edit Header &amp; Menus
+            </button>
+          </div>
         </div>
       )}
       <div
@@ -179,36 +193,50 @@ export function Header() {
         } flex items-center justify-between gap-3 sm:gap-5`}
       >
         {/* Zone 1: Single-line Brand Wordmark (Home Redirect) */}
-        <a
-          href="/"
-          onClick={(e) => {
-            if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
-              e.preventDefault();
-              goHome();
-            }
-          }}
-          aria-label={`${siteSettings.siteName || 'iconpostbd'} Home`}
-          title={`Go to ${siteSettings.siteName || 'iconpostbd'} Homepage`}
-          className="flex items-center gap-2 shrink-0 cursor-pointer text-left group rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E1262D]"
-        >
-          {siteSettings.siteIconUrl && isSafeHttpOrLocalUrl(siteSettings.siteIconUrl) ? (
-            <img
-              src={siteSettings.siteIconUrl}
-              alt={siteSettings.siteName || 'Site Icon'}
-              className="h-8 sm:h-9 w-auto max-w-[96px] rounded-sm object-contain shrink-0 bg-neutral-950/90 p-0.5 group-hover:opacity-90 transition-opacity"
-            />
-          ) : (
-            <span
-              style={{ backgroundColor: brandColor }}
-              className="w-7 h-7 sm:w-8 sm:h-8 text-white font-display font-black text-base sm:text-lg flex items-center justify-center rounded-sm shrink-0 group-hover:opacity-90 transition-opacity"
-            >
-              {siteSettings.brandMarkText || 'i'}
+        <div className="flex items-center gap-1.5 shrink-0">
+          <a
+            href="/"
+            onClick={(e) => {
+              if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                e.preventDefault();
+                goHome();
+              }
+            }}
+            aria-label={`${siteSettings.siteName || 'iconpostbd'} Home`}
+            title={`Go to ${siteSettings.siteName || 'iconpostbd'} Homepage`}
+            className="flex items-center gap-2 shrink-0 cursor-pointer text-left group rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E1262D]"
+          >
+            {siteSettings.siteIconUrl && isSafeHttpOrLocalUrl(siteSettings.siteIconUrl) ? (
+              <img
+                src={siteSettings.siteIconUrl}
+                alt={siteSettings.siteName || 'Site Icon'}
+                className="h-8 sm:h-9 w-auto max-w-[108px] rounded-sm object-contain shrink-0 bg-white border border-neutral-200/80 dark:border-neutral-700/80 p-0.5 group-hover:opacity-90 transition-opacity"
+              />
+            ) : (
+              <span
+                style={{ backgroundColor: brandColor }}
+                className="w-7 h-7 sm:w-8 sm:h-8 text-white font-display font-black text-base sm:text-lg flex items-center justify-center rounded-sm shrink-0 group-hover:opacity-90 transition-opacity"
+              >
+                {siteSettings.brandMarkText || 'i'}
+              </span>
+            )}
+            <span className="font-display font-extrabold text-base sm:text-xl tracking-tight text-neutral-900 dark:text-white group-hover:text-[#E1262D] transition-colors whitespace-nowrap shrink-0">
+              {siteSettings.siteName || 'iconpostbd'}
             </span>
+          </a>
+          {visualEditMode && permissions.canCustomizeSite && (
+            <button
+              type="button"
+              onClick={() => setBrandModalOpen(true)}
+              title="Change Header Logo, Site Icon & Favicon Live"
+              aria-label="Change Header Logo, Site Icon & Favicon Live"
+              className="inline-flex items-center gap-1 px-1.5 py-1 rounded border border-amber-400 bg-amber-50 dark:bg-amber-950/70 text-amber-900 dark:text-amber-200 hover:border-[#E1262D] text-[10px] font-bold cursor-pointer shrink-0"
+            >
+              <Edit3 className="w-3 h-3" />
+              <span className="hidden sm:inline">Logo</span>
+            </button>
           )}
-          <span className="font-display font-extrabold text-base sm:text-xl tracking-tight text-neutral-900 dark:text-white group-hover:text-[#E1262D] transition-colors whitespace-nowrap shrink-0">
-            {siteSettings.siteName || 'iconpostbd'}
-          </span>
-        </a>
+        </div>
 
         {/* Zone 2: Single-Line Horizontal Editorial Navigation Across All Devices */}
         <nav
@@ -309,6 +337,7 @@ export function Header() {
           )}
         </div>
       </div>
+      <BrandIdentityModal open={brandModalOpen} onClose={() => setBrandModalOpen(false)} />
     </header>
   );
 }

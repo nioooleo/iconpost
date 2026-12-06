@@ -128,7 +128,7 @@ export function AdminLoginView() {
               <img
                 src={siteSettings.siteIconUrl}
                 alt={siteSettings.siteName || 'Site Icon'}
-                className="h-9 w-auto max-w-[100px] rounded-sm object-contain shrink-0 bg-neutral-950 p-0.5 group-hover:opacity-90 transition-opacity"
+                className="h-9 w-auto max-w-[112px] rounded-sm object-contain shrink-0 bg-white border border-neutral-200/80 dark:border-neutral-700/80 p-0.5 group-hover:opacity-90 transition-opacity"
               />
             ) : (
               <span

@@ -1457,6 +1457,7 @@ interface ServerCmsStore {
   auditLogs: Array<Record<string, unknown>>;
   analytics: AnalyticsStore;
   mediaBlobs?: Record<string, { mime: string; b64: string; updatedAt: string }>;
+  brandLogoV3Migrated?: boolean;
 }
 
 function sanitizeStaffAccount(acc: StaffAccountRecord) {
@@ -2287,6 +2288,19 @@ function readCmsStore(): ServerCmsStore {
       totalLikes: Number(rawAnalytics?.totalLikes || 0),
       totalAdClicks: Number(rawAnalytics?.totalAdClicks || 0),
     };
+    let normalizedSiteSettings = parsed.siteSettings || null;
+    const brandLogoV3Migrated = Boolean(parsed.brandLogoV3Migrated);
+    if (
+      !brandLogoV3Migrated &&
+      normalizedSiteSettings &&
+      typeof normalizedSiteSettings === 'object' &&
+      normalizedSiteSettings.siteIconUrl === '/assets/aistudio/IMG-20261205-WA0000_1__47b4e567.jpg'
+    ) {
+      normalizedSiteSettings = {
+        ...normalizedSiteSettings,
+        siteIconUrl: '/assets/aistudio/IMG-20261205-WA0015_b066a101.jpg',
+      };
+    }
     return {
       articles: Array.isArray(parsed.articles) ? parsed.articles : [],
       pages: Array.isArray(parsed.pages) ? parsed.pages : [],
@@ -2306,7 +2320,7 @@ function readCmsStore(): ServerCmsStore {
       automationLogs: Array.isArray(parsed.automationLogs) ? parsed.automationLogs : [],
       socialAccounts: Array.isArray(parsed.socialAccounts) ? parsed.socialAccounts : [],
       socialPosts: Array.isArray(parsed.socialPosts) ? parsed.socialPosts : [],
-      siteSettings: parsed.siteSettings || null,
+      siteSettings: normalizedSiteSettings,
       categories: Array.isArray(parsed.categories) ? parsed.categories : [],
       topics: Array.isArray(parsed.topics) ? parsed.topics : [],
       tags: Array.isArray(parsed.tags) ? parsed.tags : [],
@@ -2315,6 +2329,7 @@ function readCmsStore(): ServerCmsStore {
       auditLogs: Array.isArray(parsed.auditLogs) ? parsed.auditLogs : [],
       analytics,
       mediaBlobs: parsed.mediaBlobs && typeof parsed.mediaBlobs === 'object' ? parsed.mediaBlobs : {},
+      brandLogoV3Migrated: true,
     };
   } catch {
     return empty;
@@ -4034,6 +4049,17 @@ async function buildNewsSitemapXml(baseUrl: string): Promise<string> {
 }
 
 // --- Public SEO / Crawler / Newsroom Routes ---
+function inferManifestImageMime(src: string): string | undefined {
+  const clean = src.split('?')[0].toLowerCase();
+  if (clean.endsWith('.jpg') || clean.endsWith('.jpeg') || clean.endsWith('.jfif')) return 'image/jpeg';
+  if (clean.endsWith('.png')) return 'image/png';
+  if (clean.endsWith('.webp')) return 'image/webp';
+  if (clean.endsWith('.gif')) return 'image/gif';
+  if (clean.endsWith('.ico')) return 'image/x-icon';
+  if (clean.endsWith('.svg')) return 'image/svg+xml';
+  return undefined;
+}
+
 app.get(['/manifest.webmanifest', '/manifest.json'], (_req, res) => {
   const store = readCmsStore();
   const ss = (store.siteSettings || {}) as {
@@ -4042,17 +4068,34 @@ app.get(['/manifest.webmanifest', '/manifest.json'], (_req, res) => {
     footerBio?: string;
     primaryColor?: string;
     siteIconUrl?: string;
+    faviconUrl?: string;
   };
   const name = String(ss.siteName || 'iconpostbd').trim() || 'iconpostbd';
   const customIcon =
     sanitizeClientMediaUrl(ss.siteIconUrl || '') ||
-    '/assets/aistudio/IMG-20261205-WA0000_1__47b4e567.jpg';
+    '/assets/aistudio/IMG-20261205-WA0015_b066a101.jpg';
+  const customFavicon =
+    sanitizeClientMediaUrl(ss.faviconUrl || '') ||
+    '/assets/aistudio/WhatsApp_Image_2026-12-03_at_6.50.36_PM__1__8510fbb0.jpeg';
+  const customIconMime = inferManifestImageMime(customIcon);
+  const customFavMime = inferManifestImageMime(customFavicon);
   const icons = [
     ...(customIcon
       ? [
           {
             src: customIcon,
             sizes: '512x512',
+            ...(customIconMime ? { type: customIconMime } : {}),
+            purpose: 'any',
+          },
+        ]
+      : []),
+    ...(customFavicon && customFavicon !== customIcon
+      ? [
+          {
+            src: customFavicon,
+            sizes: '192x192',
+            ...(customFavMime ? { type: customFavMime } : {}),
             purpose: 'any',
           },
         ]
@@ -7070,6 +7113,7 @@ app.post('/api/cms/mutate', async (req, res) => {
         updatedBy: actor.id,
         updatedAt: nowIso,
       };
+      store.brandLogoV3Migrated = true;
     }
   } else if (action === 'save_media' && payload && typeof payload === 'object') {
     const canSaveMedia = Boolean(

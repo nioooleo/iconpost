@@ -4,6 +4,7 @@ import {
   ChevronUp,
   Edit3,
   Headphones,
+  Image as ImageIcon,
   Mail,
   MapPin,
   Rss,
@@ -14,6 +15,7 @@ import {
 import React, { useMemo, useState } from 'react';
 import { useNewspaper } from '../contexts/NewspaperContext';
 import { ActiveView, CategoryName, NavigationItem } from '../types/newspaper';
+import { BrandIdentityModal } from './BrandIdentityModal';
 
 function isSafeHttpOrLocalUrl(url?: string): boolean {
   if (!url) return false;
@@ -71,6 +73,7 @@ export function Footer() {
   const [submitting, setSubmitting] = useState(false);
   const [subscribed, setSubscribed] = useState(false);
   const [showAllDesks, setShowAllDesks] = useState(false);
+  const [brandModalOpen, setBrandModalOpen] = useState(false);
 
   const primaryColor = siteSettings.primaryColor || '#E1262D';
 
@@ -163,7 +166,7 @@ export function Footer() {
               <img
                 src={siteSettings.siteIconUrl}
                 alt={siteSettings.siteName || 'iconpostbd'}
-                className="h-11 w-auto max-w-[110px] rounded-sm object-contain shrink-0 bg-black/80 p-0.5 group-hover:opacity-90 transition-opacity"
+                className="h-11 w-auto max-w-[124px] rounded-sm object-contain shrink-0 bg-white p-1 group-hover:opacity-90 transition-opacity"
               />
             ) : (
               <span
@@ -399,21 +402,32 @@ export function Footer() {
 
       {visualEditMode && permissions.canCustomizeSite && (
         <div className="border-t border-amber-800/60 bg-amber-950/40 px-4 py-2 text-xs">
-          <div className="max-w-7xl mx-auto flex items-center justify-between">
+          <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
             <span className="text-amber-200 font-medium">
               Visual Edit Mode · Footer Bio, Copyright, Navigation &amp; Newsletter
             </span>
-            <button
-              type="button"
-              onClick={() => openCmsWorkspace('appearance', { area: 'footer' })}
-              className="inline-flex items-center gap-1 font-bold text-[#E1262D] hover:underline cursor-pointer"
-            >
-              <Edit3 className="w-3.5 h-3.5" />
-              <span>Edit Footer Settings</span>
-            </button>
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setBrandModalOpen(true)}
+                className="inline-flex items-center gap-1 font-bold text-sky-300 hover:underline cursor-pointer"
+              >
+                <ImageIcon className="w-3.5 h-3.5" />
+                <span>Change Logo &amp; Favicon</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => openCmsWorkspace('appearance', { area: 'footer' })}
+                className="inline-flex items-center gap-1 font-bold text-[#E1262D] hover:underline cursor-pointer"
+              >
+                <Edit3 className="w-3.5 h-3.5" />
+                <span>Edit Footer Settings</span>
+              </button>
+            </div>
           </div>
         </div>
       )}
+      <BrandIdentityModal open={brandModalOpen} onClose={() => setBrandModalOpen(false)} />
 
       {/* Bottom Legal & Edition Bar */}
       <div className="border-t border-neutral-800/80 bg-[#080B12]">

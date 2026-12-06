@@ -1997,7 +1997,14 @@ export function NewspaperProvider({ children }: { children: React.ReactNode }) {
               isLegacyBrand && (!fbSettings.brandMarkText || fbSettings.brandMarkText === 'B')
                 ? DEFAULT_SITE_SETTINGS.brandMarkText
                 : fbSettings.brandMarkText || prev.brandMarkText || DEFAULT_SITE_SETTINGS.brandMarkText,
-            siteIconUrl: String(fbSettings.siteIconUrl || '').trim() || DEFAULT_SITE_SETTINGS.siteIconUrl,
+            siteIconUrl:
+              (() => {
+                const v = String(fbSettings.siteIconUrl || '').trim();
+                if (!v || v === '/assets/aistudio/IMG-20261205-WA0000_1__47b4e567.jpg') {
+                  return DEFAULT_SITE_SETTINGS.siteIconUrl;
+                }
+                return v;
+              })(),
             faviconUrl: String(fbSettings.faviconUrl || '').trim() || DEFAULT_SITE_SETTINGS.faviconUrl,
             ...(isLegacyBrand && typeof fbSettings.footerCopyright === 'string' && /binduz/i.test(fbSettings.footerCopyright)
               ? { footerCopyright: DEFAULT_SITE_SETTINGS.footerCopyright }
